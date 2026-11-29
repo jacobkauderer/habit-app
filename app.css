@@ -78,7 +78,7 @@ input.plain,textarea.plain{border:none;background:transparent;outline:none;width
 .toggle::after{content:"";position:absolute;top:3px;left:3px;width:25px;height:25px;border-radius:13px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:left .15s}
 .toggle.on{background:var(--ink)} .toggle.on::after{left:23px}
 .sheet-back{position:fixed;inset:0;background:rgba(17,17,19,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center;animation:fade .15s}
-.sheet{width:100%;max-width:480px;background:var(--bg);border-radius:32px 32px 0 0;padding:10px 16px calc(var(--safe-bot) + 20px);display:flex;flex-direction:column;gap:16px;max-height:92vh;overflow:auto;animation:up .2s ease-out}
+.sheet{width:100%;max-width:480px;background:var(--bg);border-radius:32px 32px 0 0;padding:10px 16px calc(var(--safe-bot) + 20px);display:flex;flex-direction:column;gap:16px;max-height:92vh;overflow:auto;animation:sheetup .32s cubic-bezier(.2,.8,.2,1)}
 .grab{align-self:center;width:40px;height:5px;border-radius:3px;background:#C9C9D0}
 @keyframes up{from{transform:translateY(40px);opacity:.6}to{transform:none;opacity:1}}
 @keyframes fade{from{opacity:0}to{opacity:1}}
@@ -112,4 +112,87 @@ textarea.journal{width:100%;min-height:45vh;border:none;outline:none;background:
 #scanner video{width:100%;border-radius:20px;background:#000;aspect-ratio:3/4;object-fit:cover}
 .banner{background:#FFF7E6;border-radius:16px;padding:12px 14px;font-size:13px;line-height:1.45;color:#6B4A00}
 .link{color:var(--re-d);font-weight:700}
-body.static .sheet,body.static .sheet-back{animation:none}
+
+/* ---------- v0.2 ---------- */
+/* 01 transitions */
+.screen{animation:pagein .22s ease-out}
+body.static .screen,body.keep .screen{animation:none}
+@keyframes pagein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes sheetup{from{transform:translateY(100%)}to{transform:none}}
+@keyframes sheetdown{from{transform:none}to{transform:translateY(100%)}}
+@keyframes fadeout{from{opacity:1}to{opacity:0}}
+.sheet-back.closing{animation:fadeout .22s ease-in forwards}
+.sheet-back.closing .sheet{animation:sheetdown .22s ease-in forwards}
+body.static .sheet,body.static .sheet-back:not(.closing){animation:none}
+.toggle.on.vac{background:var(--me)}
+/* 02 home tiles */
+.htile{display:flex;align-items:center;gap:12px;height:96px;padding:12px 14px}
+.htxt{display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0}
+.htxt .num{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.htxt .small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.htile.live{background:#FFF1EB;box-shadow:inset 0 0 0 1.5px #F2622E}
+.livesub{color:#9A3509;font-weight:700}
+/* 05-07 log */
+.qlabel{font-size:13px;font-weight:700}
+.drinkbtn{position:relative;padding:0}
+.drinkbtn>button{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:13px;font-weight:700;color:inherit;border-radius:20px}
+.drinkrow{position:absolute;left:8px;right:8px;bottom:8px;display:flex;align-items:center;justify-content:space-between;pointer-events:none}
+.drinkrow button{pointer-events:auto;width:28px;height:28px;border-radius:14px;background:rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center}
+.drinkrow span{font-size:14px;font-weight:800;min-width:28px;text-align:center}
+/* 26 upgrade */
+.vbadge{align-self:flex-start;background:#111113;color:#fff;font-size:12px;font-weight:700;border-radius:10px;padding:5px 10px}
+/* modal */
+.modal-back{position:fixed;inset:0;background:rgba(17,17,19,.45);z-index:50;display:flex;align-items:center;justify-content:center;padding:24px;animation:fade .15s}
+.modal{width:100%;max-width:400px;background:#fff;border-radius:24px;padding:22px 20px 18px;display:flex;flex-direction:column;gap:12px;box-shadow:0 12px 32px rgba(0,0,0,.2)}
+.modal h2{margin:0;font-size:19px;font-weight:800}
+.mbody{font-size:14px;line-height:1.5;color:var(--muted)}
+.mbody p{margin:0}.mbody ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
+.mbtns{display:flex;gap:10px;margin-top:4px}
+.mbtns .btn{flex:1;height:48px;min-height:48px}
+/* 10-16 exercise */
+.livetimer{display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 16px;border-radius:24px;background:#F2622E;color:#fff;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;flex-shrink:0}
+.ldot{width:8px;height:8px;border-radius:4px;background:#fff;animation:blink 1.2s ease-in-out infinite}
+@keyframes blink{50%{opacity:.35}}
+.titlebtn{display:flex;align-items:center;gap:6px;font-size:22px;font-weight:800;letter-spacing:-.02em;text-align:left;min-height:32px}
+.renamein{font-size:20px;font-weight:800;height:40px;border:none;border-radius:10px;background:#fff;padding:0 10px;outline:2px solid #F2622E;width:100%}
+.raisebtn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:16px;background:#F4F4F6;color:#5F5F66;font-size:13px;font-weight:700}
+.raisebtn.on{background:#F2622E;color:#fff}
+.raisenote{background:#FFF1EB;color:#9A3509;border-radius:12px;padding:10px 12px;font-size:13px;font-weight:600;line-height:1.4}
+/* 18-20 reading */
+.book{position:relative;flex-shrink:0;display:flex;align-items:center;justify-content:center;border-radius:3px 7px 7px 3px;background:linear-gradient(135deg,#2F7FE0,#1F63B8);box-shadow:2px 0 0 #E3E3E8,3px 0 0 #C9C9D0,0 2px 4px rgba(0,0,0,.15);color:#fff;font-family:Georgia,'Times New Roman',serif;font-weight:700;overflow:hidden}
+.book .spine{position:absolute;left:0;top:0;bottom:0;width:15%;background:rgba(0,0,0,.22)}
+.addbookbtn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:18px;background:#DCE9FB;color:#1F63B8;font-size:14px;font-weight:700}
+.bookpick{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 12px;border-radius:16px;background:#F4F4F6;width:100%;border:1.5px solid transparent}
+.bookpick.on{background:#EEF5FE;border-color:#2F7FE0}
+.pickdot{width:24px;height:24px;border-radius:12px;border:1.5px solid #C9C9D0;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:#fff}
+.bookpick.on .pickdot{background:#1F63B8;border:none}
+/* 21-23 trends */
+.trcal{padding:14px 12px 16px;display:flex;flex-direction:column;gap:10px;touch-action:pan-y}
+.calnav{width:40px;height:40px;border-radius:20px;background:#F4F4F6;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.calnav.off{background:#FAFAFB}
+.calnav svg{transform:none}
+.calgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));column-gap:2px;justify-items:center}
+.calhead span{font-size:11px;font-weight:700;color:#6B6B72}
+.calday{position:relative;display:block}
+.calday>span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.callegend{display:flex;justify-content:center;gap:14px;font-size:11px;color:var(--muted);flex-wrap:wrap}
+.callegend span{display:inline-flex;align-items:center;gap:5px}
+.callegend i{width:10px;height:10px;border-radius:5px;display:inline-block}
+.trrow{display:flex;align-items:center;gap:6px;min-height:58px}
+.trlink{flex:1;display:flex;align-items:center;gap:12px;min-height:52px;min-width:0}
+.trdot{width:44px;height:44px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.trdot span{width:24px;height:24px;border-radius:12px;display:flex;align-items:center;justify-content:center}
+/* 24 vacation */
+.vacrow{display:flex;align-items:center;gap:12px;min-height:64px;padding:4px 16px;border-radius:20px}
+.vacrow.on{background:#EEFAF8;box-shadow:inset 0 0 0 1.5px #0FA294}
+.vacrow.on .toggle{background:var(--me)}
+.vacic{width:32px;height:32px;border-radius:10px;background:#D5F1EE;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+/* 25 plan */
+.plancard{display:flex;gap:12px;align-items:flex-start;padding:14px;border-radius:20px;background:#fff;border:1px solid #E3E3E8;width:100%}
+.plancard.on{border:2px solid #111113;padding:13px}
+.plancard .pickdot{margin-top:2px}
+.plancard.on .pickdot{background:#111113;border:none}
+.drinkbtn.on>button{padding-bottom:30px;gap:4px}
+.drinkbtn.on>button .ic{width:30px;height:30px}
+.sheet>*{flex-shrink:0}
+.sheet>.btn{flex:0 0 56px}

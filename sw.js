@@ -1,5 +1,5 @@
 // Network first, cache fallback, so updates show up right away but the app still opens offline.
-const CACHE = 'habits-v1';
+const CACHE = 'habits-v2';
 self.addEventListener('install', e => { self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(self.clients.claim()); });
 self.addEventListener('fetch', e => {
