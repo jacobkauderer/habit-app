@@ -19,7 +19,9 @@ var DEFAULT_LIFTS = {
 };
 var PROMPTS = ['What went well today?', 'What drained your energy today?', 'What is one thing you want to do differently tomorrow?', 'What are you grateful for right now?', 'What is on your mind right now?', 'What did you learn today?'];
 var KEY = 'habits.v1';
-var APP_VERSION = '0.2'; // bump on each release; a new version wipes saved data on first launch (v0.2-26)
+var APP_VERSION = '0.3'; // bump on each release; a new version wipes saved data on first launch (v0.2-26, v0.3-35)
+var CHANGES_URL = 'https://claude.ai/artifact/MLYY29EMGrRfqzvdjXZyHj';
+var VAC = '#C99A12'; // v0.3-25: vacation gold
 var PLANS = { // v0.2-25: Iraki 2019 (bulk), Barakat 2020 (recomp), Helms 2014 (diet), Morton 2018 (protein)
   bulk: { label: 'Bulk', mult: 1.10, pct: '+10%', gkg: 1.8, what: 'Gain muscle with a small calorie surplus. Expect to gain about 0.25 to 0.5% of body weight a week, mostly muscle if you lift.' },
   recomp: { label: 'Body recomp', mult: 0.93, pct: '−7%', gkg: 2.0, what: 'Build muscle and lose fat slowly at the same time. Eat just under maintenance and keep protein high. Weight stays about the same.' },
@@ -37,6 +39,10 @@ var ICON = {
   minus: '<path d="M5 12h14"/>',
   play: '<path d="M6 4l14 8-14 8z"/>',
   globe: '<path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18M5 7h14M5 17h14"/>',
+  palm: '<path d="M2 20.5c3-1.5 6-2 10-2s7 .5 10 2M13 18.5c0-4-.6-7.5-2.6-10.5M10.4 8C9 6 6 5.5 3.5 7M10.4 8C11 5.5 13.6 4 16.5 4.8M10.4 8c2.6-.4 5.4.9 6.8 3.4M10.4 8c-1.6 1.4-2.4 3.8-2 6.2"/>',
+  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  grip: '<circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   today: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/>',
   trends: '<path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/>',
   scan: '<path d="M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3M8 8v8M11 8v8M14 8v8M17 8v8"/>',
@@ -151,7 +157,7 @@ function medMin(k) { var d = peek(k); return d ? sum(d.med, function (x) { retur
 function habitProgress(key, k) {
   var g = S.goals, d = peek(k);
   switch (key) {
-    case 'exercise': return d && d.steps != null ? d.steps / g.steps : 0;
+    case 'exercise': return exerciseDone(k) ? 1 : 0; // v0.3-02: any finished lift or cardio; steps don't count
     case 'nutrition': return totals(k).p / g.protein;
     case 'sleep': return d && d.sleep ? d.sleep.min / (g.sleep * 60) : 0;
     case 'meditation': return medMin(k) / g.med;
@@ -160,6 +166,7 @@ function habitProgress(key, k) {
   }
   return 0;
 }
+function exerciseDone(k) { var d = peek(k); return !!(d && d.workouts.some(function (w) { return !w.quick; })); }
 function closedOn(k) { return HABITS.filter(function (h) { return habitProgress(h.key, k) >= 1; }).length; }
 function hasAnyData(k) { var d = peek(k); return !!(d && (d.foods.length || d.workouts.length || d.reading.length || d.med.length || d.steps != null || d.sleep)) || journalOn(k).length > 0; }
 function streak() {
@@ -234,6 +241,9 @@ function weekDots(vals, color, labels) {
     return '<div class="d' + (today ? ' today' : '') + '"><span class="c" style="background:' + bg + ';border:' + border + '">' + (labels && labels[i] ? labels[i] : '') + '</span><span class="l">' + 'MTWTFSS'[i] + '</span></div>';
   }).join('') + '</div>';
 }
+function swRow(key, label, inner) { // v0.3-04/14/21: swipe left to remove
+  return '<div class="swrow" data-swdel="' + key + '"><span class="swlbl">' + label + '</span><div class="swin">' + inner + '</div></div>';
+}
 function bars(items, maxH) {
   var max = Math.max.apply(null, items.map(function (x) { return x.v; }).concat([1]));
   return '<div class="bars" style="height:' + (maxH || 110) + 'px">' + items.map(function (x) {
@@ -249,7 +259,7 @@ function toast(msg) {
 }
 function nav(active) {
   return '<nav class="nav" aria-label="Main"><a href="#" class="' + (active === 'today' ? 'on' : '') + '">' + ic('today', 'currentColor', 22) + '<span>Today</span></a>' +
-    '<a href="#log" class="plus" aria-label="Log something">' + ic('plus', '#fff', 24, 2.6) + '</a>' +
+    '<a href="#log' + (active === 'trends' ? '?from=trends' : '') + '" class="plus" aria-label="Log something">' + ic('plus', '#fff', 24, 2.6) + '</a>' +
     '<a href="#trends" class="' + (active === 'trends' ? 'on' : '') + '">' + ic('trends', 'currentColor', 22) + '<span>Trends</span></a></nav>';
 }
 
@@ -266,13 +276,13 @@ V.today = function () {
     return '<circle cx="80" cy="80" r="66" fill="none" stroke="' + COLORS[h.key] + '" stroke-opacity="' + (p >= 1 ? 1 : 0.18) + '" stroke-width="16" stroke-linecap="round" stroke-dasharray="' + (seg - gap).toFixed(2) + ' ' + (CR - seg + gap).toFixed(2) + '" stroke-dashoffset="' + (-(i * seg) - gap / 2).toFixed(2) + '"/>';
   }).join('');
   var open = HABITS.filter(function (h) { return habitProgress(h.key, tk) < 1; }).map(function (h) {
-    return { exercise: 'steps', nutrition: 'protein', sleep: 'sleep', meditation: 'meditation', reading: 'reading', journal: 'journal' }[h.key];
+    return { exercise: 'exercise', nutrition: 'protein', sleep: 'sleep', meditation: 'meditation', reading: 'reading', journal: 'journal' }[h.key];
   });
   var nl = nextLift(), liftDue = !w.kinds[nl];
   var summary = open.length === 0 ? 'Every goal is closed. Nice work.' : (open.length === 6 ? 'Nothing closed yet today.' : cap(listJoin(open)) + ' still open.');
   if (liftDue && w.strength < 7) summary += ' ' + liftName(nl) + ' is due.';
   var st = streak();
-  var exTile = { k: 'exercise', value: d.steps != null ? comma(d.steps) : '—', sub: d.steps != null ? 'of ' + comma(g.steps) + ' steps' : 'steps · not synced' };
+  var exTile = { k: 'exercise', value: exerciseDone(tk) ? 'Done' : 'Not yet', sub: d.steps != null ? comma(d.steps) + ' steps' : 'steps not synced' };
   if (S.active) exTile = { k: 'exercise', live: 'workout', href: '#workout/' + S.active.kind, value: fmtClock((Date.now() - S.active.start) / 1000), sub: liftShort(S.active.kind) + ' · live' };
   else if (S.activeCardio) exTile = { k: 'exercise', live: 'cardio', href: '#cardio', value: fmtClock(cardioElapsed(S.activeCardio)), sub: (S.activeCardio.type || 'Cardio') + ' · live' };
   var tiles = [
@@ -288,7 +298,7 @@ V.today = function () {
   var html = '<div class="screen has-nav">' +
     '<header class="big-hdr"><div style="display:flex;flex-direction:column;gap:2px"><span class="date">' + DOWL[now.getDay()] + ', ' + MON[now.getMonth()] + ' ' + now.getDate() + '</span><h1>Today</h1></div>' +
     '<a href="#settings" class="round" aria-label="Settings">' + ic('gear', '#111113', 21, 2) + '</a></header>' +
-    (S.vacation && S.vacation.on ? '<a href="#settings" class="banner" style="background:#E6F6F4;color:#0B5E56">Vacation mode is on. These days won\'t count against you. <span class="link" style="color:#0B5E56">Turn it off in Settings</span></a>' : '') +
+    (S.vacation && S.vacation.on ? '<a href="#settings" class="banner" style="background:#FFF8E6;color:#6B4A00;box-shadow:inset 0 0 0 1.5px ' + VAC + '">Vacation mode is on. These days won\'t count against you. <span class="link" style="color:#6B4A00">Turn it off in Settings</span></a>' : '') +
     (!S.lastSync ? '<a href="#health" class="banner">Sleep and steps aren\'t syncing yet. <span class="link">Set up the Apple Health shortcut</span></a>' : '') +
     '<section class="card" style="display:flex;align-items:center;gap:20px;padding:18px 20px">' +
     '<div style="position:relative;width:124px;height:124px;flex-shrink:0"><svg width="124" height="124" viewBox="0 0 160 160" role="img" aria-label="' + done + ' of 6 daily goals done"><g transform="rotate(-90 80 80)">' + segs + '</g></svg>' +
@@ -346,13 +356,13 @@ function logBody() {
     '</div></div>' +
     '<p class="note">Each button opens its page, and its back arrow brings you right back here. A button fills in once that goal is met today. Drink adds one per tap. Sleep and steps come in from Apple Health.</p>';
 }
-V.log = function () {
-  return V.today() + '<div class="sheet-back" data-act="closeSheet"><section class="sheet" data-stop="1" aria-label="Log something">' + logBody() + '</section></div>';
+V.log = function () { // v0.3-07: opened from Trends keeps Trends behind the sheet
+  return (UI.logFrom === 'trends' ? V.trends() : V.today()) + '<div class="sheet-back" data-act="closeSheet"><section class="sheet" data-stop="1" aria-label="Log something">' + logBody() + '</section></div>';
 };
 
 /* Trends */
 V.trends = function () { // v0.2-21..23
-  var range = UI.range === 'Week' ? 'Week' : 'Month', off = UI.trOff || 0, hide = UI.trHide || (UI.trHide = {});
+  var range = UI.range === 'Week' ? 'Week' : 'Month', off = UI.trOff || 0, hide = S.trHide || (S.trHide = {}); // v0.3-10: filter is saved
   var now = new Date(), tk = todayKey(), days = [], lead = 0, label;
   if (range === 'Month') {
     var first = new Date(now.getFullYear(), now.getMonth() + off, 1);
@@ -368,21 +378,18 @@ V.trends = function () { // v0.2-21..23
   var shown = HABITS.filter(function (h) { return !hide[h.key]; });
   var sz = range === 'Month' ? 40 : 44, CR = 2 * Math.PI * 15, segL = shown.length ? CR / shown.length : 0, gap = shown.length > 1 ? 3.2 : 0;
   var counted = days.filter(function (k) { return k <= tk && !isVac(k) && hasAnyData(k); });
-  var closedSum = 0;
   var cells = '';
   for (i = 0; i < lead; i++) cells += '<span></span>';
   days.forEach(function (k) {
     var fut = k > tk, vac = isVac(k), today = k === tk, segs = '';
-    if (!fut && !vac) shown.forEach(function (h, j) {
+    if (!fut) shown.forEach(function (h, j) { // v0.3-11: vacation days still show what was logged
       var ok = habitProgress(h.key, k) >= 1;
-      if (ok && counted.indexOf(k) >= 0) closedSum++;
       segs += '<circle cx="20" cy="20" r="15" fill="none" stroke="' + COLORS[h.key] + '" stroke-opacity="' + (ok ? 1 : 0.16) + '" stroke-width="5" stroke-linecap="round" stroke-dasharray="' + Math.max(0.1, segL - gap).toFixed(2) + ' ' + (CR - segL + gap).toFixed(2) + '" stroke-dashoffset="' + (-(j * segL) - gap / 2).toFixed(2) + '"/>';
     });
-    var tc = vac ? '#0FA294' : today ? '#111113' : fut ? '#E3E3E8' : 'transparent', tw = vac ? 1.5 : today ? 2 : fut ? 1.5 : 0;
-    cells += '<span class="calday" style="width:' + sz + 'px;height:' + sz + 'px"><svg width="' + sz + '" height="' + sz + '" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="15" fill="none" stroke="' + tc + '" stroke-width="' + tw + '"' + (vac ? ' stroke-dasharray="3 3"' : '') + '/><g transform="rotate(-90 20 20)">' + segs + '</g></svg><span style="font-size:' + (range === 'Month' ? 10 : 11) + 'px;font-weight:' + (today ? 800 : 600) + ';color:' + (fut ? '#8A8A92' : '#111113') + '">' + parseKey(k).getDate() + '</span></span>';
+    var tc = today ? '#111113' : fut ? '#E3E3E8' : 'transparent', tw = today ? 2 : fut ? 1.5 : 0;
+    cells += '<span class="calday" style="width:' + sz + 'px;height:' + sz + 'px"><svg width="' + sz + '" height="' + sz + '" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="15" fill="none" stroke="' + tc + '" stroke-width="' + tw + '"/>' + (vac ? '<circle cx="20" cy="20" r="19" fill="none" stroke="' + VAC + '" stroke-width="1.6" stroke-dasharray="3 2.6"/>' : '') + '<g transform="rotate(-90 20 20)">' + segs + '</g></svg><span style="font-size:' + (range === 'Month' ? 10 : 11) + 'px;font-weight:' + (today ? 800 : 600) + ';color:' + (fut ? '#8A8A92' : '#111113') + '">' + parseKey(k).getDate() + '</span></span>';
   });
-  var avg = counted.length ? (closedSum / counted.length).toFixed(1) : '0';
-  var subs = { exercise: 'steps goal', nutrition: 'protein goal', sleep: S.goals.sleep + 'h or more', meditation: S.goals.med + ' min days', reading: S.goals.read + ' min days', journal: 'days with an entry' };
+  var subs = { exercise: 'any workout', nutrition: 'protein goal', sleep: S.goals.sleep + 'h or more', meditation: S.goals.med + ' min days', reading: S.goals.read + ' min days', journal: 'days with an entry' };
   var C = 2 * Math.PI * 22, atNow = off >= 0;
   var rows = HABITS.map(function (h, ix) {
     var hit = counted.filter(function (k) { return habitProgress(h.key, k) >= 1; }).length, pct = counted.length ? Math.round(hit / counted.length * 100) : null, on = !hide[h.key];
@@ -405,12 +412,11 @@ V.trends = function () { // v0.2-21..23
   }
   return '<div class="screen has-nav"><header class="big-hdr"><div style="display:flex;flex-direction:column;gap:2px"><span class="date">' + (range === 'Month' ? 'MONTH VIEW' : 'WEEK VIEW · MONDAY START') + '</span><h1>Trends</h1></div></header>' +
     '<div class="seg">' + ['Week', 'Month'].map(function (r) { return '<button class="' + (r === range ? 'on' : '') + '" data-act="range" data-k="' + r + '">' + r + '</button>'; }).join('') + '</div>' +
-    '<section class="card trcal" data-trswipe="1"><div style="display:flex;align-items:center;gap:4px"><button class="calnav" data-act="trPrev" aria-label="Previous ' + range.toLowerCase() + '">' + ic('back', '#111113', 16, 2.6) + '</button><div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:1px"><span style="font-size:16px;font-weight:800">' + label + '</span><span class="small muted">avg <b style="color:#111113">' + avg + '</b> of ' + shown.length + ' goals a day</span></div><button class="calnav' + (atNow ? ' off' : '') + '" data-act="trNext" aria-label="Next ' + range.toLowerCase() + '"' + (atNow ? ' aria-disabled="true"' : '') + '>' + ic('chev', atNow ? '#C9C9D0' : '#111113', 16, 2.6) + '</button></div>' +
-    '<div class="calgrid calhead">' + 'MTWTFSS'.split('').map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</div>' +
-    '<div class="calgrid" role="img" aria-label="Daily goal rings for ' + label + '" style="row-gap:' + (range === 'Month' ? 6 : 0) + 'px">' + cells + '</div>' +
-    '<div class="callegend"><span><i style="border:2px solid #111113"></i>Today</span><span><i style="border:1.5px dashed #0FA294"></i>Vacation day</span><span>Swipe for other ' + (range === 'Month' ? 'months' : 'weeks') + '</span></div></section>' +
+    '<section class="card trcal" data-calswipe="tr" data-cannext="' + (atNow ? 0 : 1) + '"><div style="display:flex;align-items:center;gap:4px"><button class="calnav" data-act="trPrev" aria-label="Previous ' + range.toLowerCase() + '">' + ic('back', '#111113', 16, 2.6) + '</button><span style="flex:1;text-align:center;font-size:16px;font-weight:800">' + label + '</span><button class="calnav' + (atNow ? ' off' : '') + '" data-act="trNext" aria-label="Next ' + range.toLowerCase() + '"' + (atNow ? ' aria-disabled="true"' : '') + '>' + ic('chev', atNow ? '#C9C9D0' : '#111113', 16, 2.6) + '</button></div>' +
+    '<div class="calslide"><div class="calgrid calhead">' + 'MTWTFSS'.split('').map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</div>' +
+    '<div class="calgrid" role="img" aria-label="Daily goal rings for ' + label + '" style="row-gap:' + (range === 'Month' ? 6 : 0) + 'px">' + cells + '</div></div>' +
+    '<div class="callegend"><span><i style="border:2px solid #111113"></i>Today</span><span><i style="border:1.5px dashed ' + VAC + '"></i>Vacation day</span><span>Swipe for other ' + (range === 'Month' ? 'months' : 'weeks') + '</span></div></section>' +
     '<section class="card list" style="padding:4px 8px 4px 16px">' + rows + '</section>' +
-    '<p class="note" style="margin-top:-4px">Tap a circle to leave that goal out of the rings above. Everything turns back on when you leave Trends. Hit rates count days you used the app and skip vacation days.</p>' +
     '<a href="#vice" class="card" style="display:flex;flex-direction:column;gap:12px"><div style="display:flex;align-items:center;gap:8px"><span class="dot" style="background:#E5484D"></span><h2 style="margin:0;flex:1;font-size:15px;font-weight:700">Vice · alcohol</h2><span class="small" style="font-weight:700;color:#B3262C;background:#FDECEC;border-radius:8px;padding:4px 8px">Limits, not a goal</span></div><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">' + vice.map(function (v) { return '<div style="background:#F4F4F6;border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:2px"><span style="font-size:20px;font-weight:800">' + v[0] + '</span><span class="small muted" style="line-height:1.3">' + v[1] + '</span></div>'; }).join('') + '</div><span class="small muted">' + viceNote + '</span></a></div>' + nav('trends');
 };
 
@@ -454,20 +460,22 @@ V.food = function (params) {
       }).join('') : '<div class="empty">' + (UI.searchErr || 'No matches. Try other words, or tap + to make it.') + '</div>') + '</div></section>';
   }
   var filteredUsuals = q ? usuals.filter(function (u) { return u.name.toLowerCase().indexOf(q.toLowerCase()) >= 0; }) : usuals;
-  var usualsHtml = '<section style="display:flex;flex-direction:column;gap:8px"><h2 class="sec-label">Your usuals</h2><div class="card list">' +
+  var usualsHtml = '<section style="display:flex;flex-direction:column;gap:8px"><div style="display:flex;justify-content:space-between;align-items:baseline"><h2 class="sec-label">Your usuals</h2>' + (filteredUsuals.length ? '<span class="small muted" style="margin-right:4px">Swipe left to remove</span>' : '') + '</div><div class="card list">' +
     (filteredUsuals.length ? filteredUsuals.map(function (f) {
       var on = inCart(f.id);
-      return '<div class="row" style="min-height:60px"><div class="grow"><span class="t">' + esc(f.name) + '</span><span class="s">' + (f.serving ? esc(f.serving) + ' · ' : '') + Math.round(f.kcal) + ' kcal · ' + Math.round(f.p) + ' g protein</span></div><button class="add' + (on ? ' on' : '') + '" data-act="toggleUsual" data-k="' + f.id + '" aria-pressed="' + on + '" aria-label="' + (on ? 'Remove ' : 'Add ') + esc(f.name) + '">' + (on ? ic('check', '#fff', 18, 3) : ic('plus', '#146B36', 18, 2.8)) + '</button></div>';
+      return swRow('usual|' + f.id, 'Remove', '<div class="row" style="min-height:60px"><div class="grow"><span class="t">' + esc(f.name) + '</span><span class="s">' + (f.serving ? esc(f.serving) + ' · ' : '') + Math.round(f.kcal) + ' kcal · ' + Math.round(f.p) + ' g protein</span></div><button class="add' + (on ? ' on' : '') + '" data-act="toggleUsual" data-k="' + f.id + '" aria-pressed="' + on + '" aria-label="' + (on ? 'Remove ' : 'Add ') + esc(f.name) + '">' + (on ? ic('check', '#fff', 18, 3) : ic('plus', '#146B36', 18, 2.8)) + '</button></div>');
     }).join('') : '<div class="empty">' + (q ? 'None of your usuals match.' : 'Foods you add are saved here for one-tap logging.') + '</div>') + '</div></section>';
   var others = c.filter(function (x) { return !x.usual; });
   var cartHtml = others.length ? '<section style="display:flex;flex-direction:column;gap:8px"><h2 class="sec-label">Adding</h2><div class="card list">' + others.map(function (x) {
     return '<div class="row"><div class="grow"><span class="t">' + esc(x.name) + '</span><span class="s">' + esc(x.serving) + ' · ' + Math.round(x.kcal) + ' kcal · ' + Math.round(x.p) + ' g protein</span></div><button class="add on" data-act="uncart" data-k="' + x.cid + '" aria-label="Remove">' + ic('check', '#fff', 18, 3) + '</button></div>';
   }).join('') + '</div></section>' : '';
-  return '<div class="screen" style="padding-bottom:200px">' + hdr('Log food', 'nutrition') +
+  var nowT = new Date(), logT = UI.logTime || (pad(nowT.getHours()) + ':' + pad(nowT.getMinutes()));
+  return '<div class="screen" style="padding-bottom:270px">' + hdr('Log food', 'nutrition') +
     '<form style="display:flex;gap:8px" data-form="search"><label class="search">' + ic('search', '#5F5F66', 18) + '<input type="search" enterkeyhint="search" placeholder="Search foods" value="' + esc(q) + '" data-in="q" aria-label="Search foods" autocomplete="off"></label>' +
     '<button type="button" class="sqbtn" data-act="scan" aria-label="Scan a barcode">' + ic('scan', '#111113') + '</button><a href="#food-new" class="sqbtn" style="background:#146B36" aria-label="Create a new meal">' + ic('plus', '#fff', 20, 2.4) + '</a></form>' +
     cartHtml + list + usualsHtml + '</div>' +
-    '<div class="bottom" style="flex-direction:column"><div class="tile" style="padding:12px 14px;display:flex;flex-direction:column;gap:6px"><span class="small" style="font-weight:700;color:#5F5F66">TODAY WITH ' + c.length + ' ITEM' + (c.length === 1 ? '' : 'S') + '</span>' +
+    '<div class="bottom" style="flex-direction:column"><label class="tile logtime">' + ic('clock', '#146B36', 18, 2.2) + '<span style="flex:1;display:flex;flex-direction:column"><span style="font-size:14px;font-weight:700">Log time</span><span style="font-size:11px;color:#5F5F66">Today only · starts at now</span></span><input type="time" aria-label="Log time" value="' + logT + '" data-in="logTime"></label>' + // v0.3-03
+    '<div class="tile" style="padding:12px 14px;display:flex;flex-direction:column;gap:6px"><span class="small" style="font-weight:700;color:#5F5F66">TODAY WITH ' + c.length + ' ITEM' + (c.length === 1 ? '' : 'S') + '</span>' +
     '<div class="grid3" style="gap:8px;font-size:13px;color:#5F5F66"><span><b style="color:#111113;font-size:16px">' + comma(t.kcal + ck) + '</b> / ' + comma(g.kcal) + ' kcal</span><span><b style="color:#111113;font-size:16px">' + Math.round(t.p + cp) + '</b> / ' + g.protein + ' g protein</span><span><b style="color:#111113;font-size:16px">' + Math.round(t.fi + cf) + '</b> / ' + g.fiber + ' g fiber</span></div></div>' +
     '<button class="btn" data-act="addCart" style="flex:0 0 56px"' + (c.length ? '' : ' disabled') + '>Add to today</button></div>';
 };
@@ -490,7 +498,7 @@ function renderSheet() {
     (a.r.serving ? '<div class="seg"><button class="' + (a.unit === 'serving' ? 'on' : '') + '" data-act="amtUnit" data-k="serving">Servings (' + esc(a.r.serving.label) + ')</button><button class="' + (a.unit === 'g' ? 'on' : '') + '" data-act="amtUnit" data-k="g">Grams</button></div>' : '') +
     '<label class="field" style="background:#fff"><span class="small muted" style="font-weight:600">How much (' + (a.unit === 'serving' ? 'servings' : 'grams') + ')</span><input inputmode="decimal" value="' + a.qty + '" data-in="amtQty"></label>' +
     '<div class="card" style="display:grid;grid-template-columns:repeat(4,1fr);text-align:center;gap:4px" id="amtVals">' + amtVals(v) + '</div>' +
-    '<label style="display:flex;align-items:center;gap:12px;font-size:14px;font-weight:600"><input type="checkbox" id="amtSave" checked style="width:22px;height:22px;accent-color:#146B36">Save to Your usuals</label>' +
+    '<label style="display:flex;align-items:center;gap:12px;font-size:14px;font-weight:600"><input type="checkbox" id="amtSave" style="width:22px;height:22px;accent-color:#146B36">Save to Your usuals</label>' +
     '<button class="btn" data-act="amtAdd" style="flex:0 0 56px">Add</button></section>';
   document.body.appendChild(el);
 }
@@ -579,12 +587,46 @@ V['food-new'] = function () {
     }).join('') + '</div>' +
     '<div style="display:flex;align-items:center;justify-content:space-between;background:#EAF6EE;border-radius:16px;padding:12px 14px"><div style="display:flex;flex-direction:column;gap:2px"><span class="small" style="font-weight:600;color:#146B36">Calories</span><span class="small" style="color:#3A3A40" id="kcalNote">' + (c.last === 'kcal' ? 'Protein, carbs and fat scaled to match' : 'Edit macros or calories, the other follows') + '</span></div>' +
     '<span style="display:flex;align-items:baseline;gap:4px"><input aria-label="Calories per serving" inputmode="numeric" placeholder="0" value="' + esc(c.kcal || cfKcal(c) || '') + '" data-in="cf.kcal" style="width:90px;height:40px;border:none;border-radius:10px;background:#fff;text-align:right;padding:0 8px;font-size:24px;font-weight:800;outline:none"><span style="font-size:13px;font-weight:600;color:#5F5F66">kcal</span></span></div></section>' +
-    '<label style="display:flex;align-items:center;gap:12px;padding:0 4px;min-height:44px;font-size:14px;font-weight:600"><input type="checkbox" id="cfSave" checked style="width:22px;height:22px;accent-color:#146B36">Save to Your usuals for next time</label></div>' +
+    '<label style="display:flex;align-items:center;gap:12px;padding:0 4px;min-height:44px;font-size:14px;font-weight:600"><input type="checkbox" id="cfSave" style="width:22px;height:22px;accent-color:#146B36">Save to Your usuals for next time</label></div>' +
     '<div class="bottom"><button class="btn" data-act="cfAdd">Add to today</button></div>';
 };
 function cfKcal(c) { var k = Math.round(n(c.p) * 4 + n(c.c) * 4 + n(c.f) * 9); return k ? String(k) : ''; }
 
 /* Exercise */
+/* v0.3-27/28/34: Week/Month calendar for Exercise and Vice */
+function habitCal(which) {
+  var key = which === 'ex' ? 'exCal' : 'viceCal', range = UI[key] === 'Month' ? 'Month' : 'Week', off = UI[key + 'Off'] || 0;
+  var now = new Date(), tk = todayKey(), days = [], lead = 0, label;
+  if (range === 'Month') {
+    var first = new Date(now.getFullYear(), now.getMonth() + off, 1);
+    lead = (first.getDay() + 6) % 7;
+    for (var d = new Date(first); d.getMonth() === first.getMonth(); d = addDays(d, 1)) days.push(keyOf(d));
+    label = MONL[first.getMonth()] + ' ' + first.getFullYear();
+  } else {
+    var m = addDays(monday(now), off * 7);
+    for (var i = 0; i < 7; i++) days.push(keyOf(addDays(m, i)));
+    var e = parseKey(days[6]);
+    label = (off === 0 ? 'This week · ' : '') + MON[m.getMonth()] + ' ' + m.getDate() + ' – ' + (e.getMonth() !== m.getMonth() ? MON[e.getMonth()] + ' ' : '') + e.getDate();
+  }
+  var isM = range === 'Month', sz = isM ? 34 : 38, atNow = off >= 0, cells = '';
+  for (i = 0; i < lead; i++) cells += '<span></span>';
+  days.forEach(function (k) {
+    var fut = k > tk, today = k === tk, x = fut ? null : peek(k), bg = fut ? '#FFFFFF' : '#EDEDF1', inner = '';
+    if (x && which === 'ex') {
+      var ws = x.workouts.filter(function (y) { return y.kind; }), y = ws[ws.length - 1];
+      if (y) { bg = y.kind === 'cardio' ? '#B5400F' : '#F2622E'; inner = ic(y.kind, '#fff', isM ? 14 : 16, 2.6); }
+    }
+    if (x && which === 'vice' && x.drinks > 0) { bg = x.drinks > S.goals.perNight ? '#8E1B20' : '#C62F35'; inner = String(x.drinks); }
+    cells += '<div class="hcd"><span class="hcc" style="width:' + sz + 'px;height:' + sz + 'px;background:' + bg + ';border:' + (today ? '2px solid #111113' : fut ? '1.5px dashed #C9C9D0' : 'none') + '">' + inner + '</span><span style="font-size:10px;font-weight:' + (today ? 800 : 600) + ';color:' + (today ? '#111113' : '#6B6B72') + '">' + parseKey(k).getDate() + '</span></div>';
+  });
+  var legend = which === 'ex' ? [['push', '#F2622E', 'Push'], ['pull', '#F2622E', 'Pull'], ['legs', '#F2622E', 'Legs'], ['cardio', '#B5400F', 'Cardio']].map(function (l) { return '<span><i style="background:' + l[1] + '">' + ic(l[0], '#fff', 10, 3) + '</i>' + l[2] + '</span>'; }).join('')
+    : '<span><i style="background:#C62F35">2</i>Drinks that night</span><span><i style="background:#8E1B20">' + (S.goals.perNight + 1) + '</i>Over ' + S.goals.perNight + ' in a night</span>';
+  return '<section class="card hcal" data-calswipe="' + which + '" data-cannext="' + (atNow ? 0 : 1) + '"><div class="seg" role="tablist" aria-label="Calendar range">' + ['Week', 'Month'].map(function (r) { return '<button role="tab" aria-selected="' + (r === range) + '" class="' + (r === range ? 'on' : '') + '" data-act="calRange" data-k="' + which + '|' + r + '">' + r + '</button>'; }).join('') + '</div>' +
+    '<div style="display:flex;align-items:center;gap:4px"><button class="calnav" style="width:36px;height:36px" data-act="calPrev" data-k="' + which + '" aria-label="Previous ' + range.toLowerCase() + '">' + ic('back', '#111113', 14, 2.6) + '</button><span style="flex:1;text-align:center;font-size:15px;font-weight:800">' + label + '</span><button class="calnav' + (atNow ? ' off' : '') + '" style="width:36px;height:36px" data-act="calNext" data-k="' + which + '" aria-label="Next ' + range.toLowerCase() + '">' + ic('chev', atNow ? '#C9C9D0' : '#111113', 14, 2.6) + '</button></div>' +
+    '<div class="calslide"><div class="calgrid calhead">' + 'MTWTFSS'.split('').map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</div>' +
+    '<div class="calgrid" role="img" aria-label="' + (which === 'ex' ? 'Workouts' : 'Drinks per night') + ' for ' + label + '" style="row-gap:6px">' + cells + '</div></div>' +
+    '<div class="hclegend">' + legend + '</div></section>';
+}
 V.exercise = function () {
   var w = weekStats(), g = S.goals, tk = todayKey(), d = peek(tk), nl = nextLift(), m = monday(new Date());
   var split = ['push', 'pull', 'legs', 'cardio'].map(function (k) {
@@ -599,7 +641,6 @@ V.exercise = function () {
   var hist = [];
   w.keys.forEach(function (k) { var x = peek(k); if (x) x.workouts.forEach(function (y) { hist.push({ k: k, w: y }); }); });
   hist.reverse();
-  var tags = w.keys.map(function (k) { var x = peek(k); if (!x || !x.workouts.length) return ''; var y = x.workouts[x.workouts.length - 1]; return y.kind === 'cardio' ? 'C' : y.kind.charAt(0).toUpperCase(); });
   var active = S.active;
   return '<div class="screen">' + hdr('Exercise', '', 'Week of ' + MON[m.getMonth()] + ' ' + m.getDate()) +
     (active ? '<a href="#workout/' + active.kind + '" class="banner" style="background:#FDE3D8;color:#9A3509"><b>' + esc(liftName(active.kind)) + ' in progress.</b> Tap to go back to it.</a>' : '') +
@@ -608,7 +649,7 @@ V.exercise = function () {
     [['Strength', w.strength, g.strength, 'days'], ['Cardio', Math.round(w.cardio), g.cardio, 'min'], ['Steps today', d && d.steps != null ? d.steps : 0, g.steps, '']].map(function (x) {
       return '<div class="tile" style="display:flex;flex-direction:column;gap:6px;align-items:flex-start">' + ring(40, 15.7, 5, '#F2622E', x[1] / x[2]) + '<span class="small" style="font-weight:600;color:#3A3A40">' + x[0] + '</span><span style="font-size:15px;font-weight:800">' + comma(x[1]) + '<span class="small muted" style="font-weight:600"> / ' + comma(x[2]) + (x[3] ? ' ' + x[3] : '') + '</span></span></div>';
     }).join('') + '</div>' +
-    '<section class="card">' + weekDots(tags.map(Boolean), '#F2622E', tags) + '</section>' +
+    habitCal('ex') +
     '<h2 class="sec-label">Start a workout</h2><div class="grid4" style="gap:8px">' + split + '</div><p class="note" style="margin-top:-6px">Tap one to preview it, then start from there.</p>' +
     '<h2 class="sec-label">This week</h2><section class="card list">' + (hist.length ? hist.map(function (h) {
       var y = h.w, dn = DOW[parseKey(h.k).getDay()];
@@ -669,16 +710,19 @@ V.workout = function (params, kind) {
     '<header class="hdr"><a class="round" href="#' + back + '" aria-label="Back">' + ic('back', '#111113', 20, 2.4) + '</a><div style="flex:1;min-width:0;display:flex;flex-direction:column">' + title + '<span class="small muted" style="font-weight:600">' + info.focus + '</span></div><span class="livetimer" role="timer"><span class="ldot"></span><span data-tick="workout">' + fmtClock((Date.now() - a.start) / 1000) + '</span></span></header>' +
     a.ex.map(function (e, ei) {
       var sug = e.raiseToday ? suggestWeight(e.lastW) : '';
-      return '<section class="card" style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0;font-size:16px;font-weight:800">' + esc(e.name) + '</h2><button class="small muted" style="font-weight:700;padding:8px 0 8px 12px" data-act="delExercise" data-k="' + ei + '">Remove</button></div>' +
+      var allOn = e.sets.length && e.sets.every(function (s) { return s.done; });
+      var nameEl = UI.exRen === ei ? '<form data-form="exRename" style="flex:1;display:flex;gap:6px;align-items:center;margin-right:8px"><input class="renamein" data-in="exRenIn" value="' + esc(UI.exRenDraft != null ? UI.exRenDraft : e.name) + '" aria-label="Exercise name" maxlength="40"><button class="pill" style="height:38px;background:#111113;color:#fff;border:none">Save</button></form>'
+        : '<button class="exname" data-act="exRename" data-k="' + ei + '" aria-label="Rename ' + esc(e.name) + '">' + esc(e.name) + '</button>'; // v0.3-31
+      return '<section class="card excard" data-ei="' + ei + '" style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;justify-content:space-between;align-items:center">' + nameEl + '<button class="small muted" style="font-weight:700;padding:8px 0 8px 12px" data-act="delExercise" data-k="' + ei + '">Remove</button></div>' +
         (e.raiseToday ? '<div class="raisenote">' + ic('up', '#9A3509', 16, 2.8) + '<span>You flagged this to raise.' + (sug ? ' Try <b>' + sug + ' lbs</b> (last ' + esc(e.lastW) + ').' : ' Add weight or reps today.') + '</span></div>' : '') +
-        '<table class="sets"><thead><tr><th style="width:40px">SET</th><th>REPS</th><th>LBS</th><th style="width:40px"></th></tr></thead><tbody>' +
+        '<table class="sets"><thead><tr><th style="width:40px">SET</th><th>REPS</th><th>LBS</th><th style="width:40px"><button class="allchk' + (allOn ? ' on' : '') + '" data-act="allSets" data-k="' + ei + '" aria-pressed="' + !!allOn + '" aria-label="' + (allOn ? 'Uncheck' : 'Check') + ' all sets of ' + esc(e.name) + '">ALL</button></th></tr></thead><tbody>' + // v0.3-32
         e.sets.map(function (s, si) {
           return '<tr class="setrow' + (s.done ? ' done' : '') + '" data-swipe="' + ei + '|' + si + '"><td style="font-weight:700;color:#5F5F66">' + (si + 1) + '</td><td><input inputmode="numeric" value="' + esc(s.r) + '" placeholder="—" data-in="set.r" data-k="' + ei + '|' + si + '" aria-label="Reps, set ' + (si + 1) + '"></td><td><input inputmode="decimal" value="' + esc(s.w) + '" placeholder="—" data-in="set.w" data-k="' + ei + '|' + si + '" aria-label="Weight, set ' + (si + 1) + '"></td><td><button class="chk' + (s.done ? ' on' : '') + '" data-act="setDone" data-k="' + ei + '|' + si + '" aria-pressed="' + s.done + '" aria-label="Set ' + (si + 1) + ' done">' + ic('check', s.done ? '#fff' : '#B8B8BF', 18, 3) + '</button></td></tr>';
         }).join('') + '</tbody></table>' +
         '<div style="display:flex;justify-content:space-between;align-items:center"><button class="pill" style="border:none;background:#FDE3D8;color:#9A3509" data-act="addSet" data-k="' + ei + '">+ Add set</button>' +
         '<button class="raisebtn' + (e.raise ? ' on' : '') + '" data-act="toggleRaise" data-k="' + ei + '" aria-pressed="' + !!e.raise + '" aria-label="Raise ' + esc(e.name) + ' weight next time">' + ic('up', e.raise ? '#fff' : '#5F5F66', 14, 2.8) + 'Raise</button></div></section>';
     }).join('') +
-    '<p class="note">Swipe a set left to delete it. Turn on Raise to get a heavier suggestion next time. Tap the name to rename this day.</p>' +
+    '<p class="note">Swipe a set left to delete it. Tap ALL to check every set. Tap an exercise name to rename it. Press and hold an exercise, then drag to reorder. Turn on Raise to get a heavier suggestion next time.</p>' +
     '<form class="card" style="display:flex;gap:8px;padding:10px" data-form="addExercise"><input class="plain" style="font-size:15px;padding:0 8px" placeholder="New exercise name" data-in="newEx"><button class="pill" style="background:#111113;color:#fff;border:none">Add</button></form>' +
     '<button class="small muted" style="font-weight:700;align-self:center;padding:8px" data-act="discardWorkout">Discard this workout</button></div>' +
     '<div class="bottom"><button class="btn" data-act="finishWorkout">Finish workout</button></div>';
@@ -686,15 +730,24 @@ V.workout = function (params, kind) {
 
 /* Cardio */
 function cardioElapsed(c) { var end = c.pausedAt || Date.now(); return (end - c.start - (c.pausedTotal || 0)) / 1000; }
-V.cardio = function () {
-  var c = S.activeCardio, w = weekStats(), type = (c && c.type) || UI.cardioType || 'Run';
-  var types = ['Run', 'Walk', 'Bike', 'Other'].map(function (t) { var on = t === type; return '<button class="pill" style="flex:1;background:' + (on ? '#B5400F' : '#fff') + ';color:' + (on ? '#fff' : '#111113') + ';border:' + (on ? 'none' : '1px solid #E3E3E8') + '" data-act="cardioType" data-k="' + t + '">' + t + '</button>'; }).join('');
+V.cardio = function () { // v0.3-29/30: session screen in the meditation style, type locked once started
+  var c = S.activeCardio, w = weekStats(), type = (c && c.type) || UI.cardioType || 'Run', back = fromLog() ? 'log' : 'exercise';
   var el = c ? cardioElapsed(c) : 0, paused = c && c.pausedAt;
-  return '<div class="screen">' + hdr('Cardio', 'exercise', c ? '<span class="status" style="color:' + (paused ? '#5F5F66' : '#9A3509') + '"><span class="dot" style="background:' + (paused ? '#8A8A92' : '#B5400F') + '"></span>' + (paused ? 'Paused' : 'Recording') + '</span>' : '') +
-    '<div style="display:flex;gap:8px">' + types + '</div>' +
-    '<section class="card" style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:28px 16px"><span class="small muted" style="font-weight:700">ELAPSED</span><span class="timer" data-tick="cardio">' + fmtClock(el) + '</span><span class="small muted">' + Math.round(w.cardio) + ' of ' + S.goals.cardio + ' min this week</span></section>' +
-    (c ? '<section class="card" style="display:flex;flex-direction:column;gap:10px"><label class="field"><span class="small muted" style="font-weight:600">Distance (' + S.settings.units.dist + ', optional)</span><input inputmode="decimal" placeholder="0.0" value="' + esc(c.dist || '') + '" data-in="cardioDist"></label><p class="note" style="margin:0">Distance and steps will fill in from Apple Health in the real app. For now, type distance if you want it.</p></section>' : '<p class="note">Pick a type and press Start. The timer keeps running if you switch apps.</p>') +
-    '</div><div class="bottom">' + (c ? '<button class="btn light" data-act="cardioPause">' + (paused ? 'Resume' : 'Pause') + '</button><button class="btn" data-act="cardioEnd">End &amp; save</button>' : '<button class="btn" data-act="cardioStart">Start ' + type.toLowerCase() + '</button>') + '</div>';
+  var before = Math.round(w.cardio), goal = S.goals.cardio || 1, R = 140, C = 2 * Math.PI * R;
+  var fBefore = Math.min(before / goal, 1) * C, fNow = Math.min((before + el / 60) / goal, 1) * C;
+  var status = c ? '<span class="cstat"><span style="background:' + (paused ? '#8A6A58' : '#7A2C08') + '"></span>' + (paused ? 'Paused' : 'Live') + '</span>' : '<span style="min-width:44px"></span>';
+  var typeEl = c ? '<span class="ctype" aria-label="Type: ' + esc(type) + '. It can\'t be changed once started.">' + ic('cardio', '#3B1D0E', 16, 2.4) + esc(type) + ic('lock', '#7A4A2E', 12, 2.6) + '</span>' : '<span class="ctype">' + ic('cardio', '#3B1D0E', 16, 2.4) + 'Cardio</span>';
+  var d = c && n(c.dist) ? n(c.dist) : 0, pace = d && el > 60 ? el / 60 / d : 0;
+  return '<div class="cardio-screen"><div class="screen" style="align-items:center;gap:22px;padding-bottom:120px">' +
+    '<header class="hdr" style="align-self:stretch;justify-content:space-between"><a class="round" style="background:rgba(255,255,255,.7);box-shadow:none" href="#' + back + '" aria-label="Back">' + ic('back', '#3B1D0E', 20, 2.4) + '</a>' + typeEl + status + '</header>' +
+    (c ? '' : '<div style="align-self:stretch;display:flex;gap:8px">' + ['Run', 'Walk', 'Bike', 'Other'].map(function (t) { var on = t === type; return '<button class="pill" style="flex:1;height:44px;background:' + (on ? '#7A2C08' : 'rgba(255,255,255,.7)') + ';color:' + (on ? '#fff' : '#3B1D0E') + ';border:none" data-act="cardioType" data-k="' + t + '">' + t + '</button>'; }).join('') + '</div>') +
+    '<div class="cring"><svg viewBox="0 0 300 300" role="img" aria-label="' + before + ' of ' + goal + ' weekly cardio minutes before this session"><circle cx="150" cy="150" r="124" fill="#FFFFFF" fill-opacity=".45"/><g transform="rotate(-90 150 150)" fill="none" stroke-width="14" stroke-linecap="round"><circle cx="150" cy="150" r="140" stroke="#9A3509" stroke-opacity=".16"/>' +
+    (fNow > 0 ? '<circle cx="150" cy="150" r="140" stroke="#F2A27E" stroke-dasharray="' + fNow.toFixed(1) + ' ' + C.toFixed(1) + '"/>' : '') + (fBefore > 0 ? '<circle cx="150" cy="150" r="140" stroke="#9A3509" stroke-dasharray="' + fBefore.toFixed(1) + ' ' + C.toFixed(1) + '"/>' : '') + '</g></svg>' +
+    '<div class="cin"><span style="font-size:13px;font-weight:700;color:#7A4A2E;letter-spacing:.06em">ELAPSED</span><span class="ctimer" role="timer" data-tick="cardio">' + fmtClock(el) + '</span><span style="font-size:14px;font-weight:600;color:#7A4A2E">' + before + ' of ' + goal + ' min this week</span></div></div>' +
+    (c ? '<div class="cstats"><label><span>Distance (' + S.settings.units.dist + ')</span><input inputmode="decimal" placeholder="0.0" value="' + esc(c.dist || '') + '" data-in="cardioDist" aria-label="Distance"></label><div><span>Avg pace</span><b>' + (pace ? Math.floor(Math.round(pace * 60) / 60) + ':' + pad(Math.round(pace * 60) % 60) : '—') + '<i> /' + S.settings.units.dist + '</i></b></div></div>' +
+      '<p class="note" style="margin:0;color:#7A4A2E;text-align:center">Type is set when you press Start. Type distance for now; steps and distance come from Apple Health in the real app.</p>'
+      : '<p class="note" style="margin:0;color:#7A4A2E;text-align:center">Pick a type, then press Start. It can\'t be changed once the session starts.</p>') +
+    '</div><div class="bottom" style="background:linear-gradient(to top,#E9C3A8 70%,rgba(233,195,168,0))">' + (c ? '<button class="btn" style="background:#fff;color:#3B1D0E" data-act="cardioPause">' + (paused ? 'Resume' : 'Pause') + '</button><button class="btn" style="background:#7A2C08" data-act="cardioEnd">End &amp; save</button>' : '<button class="btn" style="background:#7A2C08" data-act="cardioStart">Start ' + type.toLowerCase() + '</button>') + '</div></div>';
 };
 
 /* Sleep */
@@ -752,19 +805,44 @@ V.journal = function () {
     '<section class="card" style="display:flex;align-items:center;gap:16px">' + ring(72, 28, 9, '#8B5CF6', w.journal / g.journal, 0.16, '<text x="36" y="42" text-anchor="middle" font-family="Inter,sans-serif" font-size="17" font-weight="800" fill="#111113">' + w.journal + '/' + g.journal + '</text>') +
     '<div style="flex:1;display:flex;flex-direction:column;gap:8px"><span style="font-size:15px;font-weight:700">This week</span><span class="small muted">' + (w.journal >= g.journal ? 'Weekly goal reached.' : (g.journal - w.journal) + ' more entr' + (g.journal - w.journal === 1 ? 'y' : 'ies') + ' to hit your goal') + '</span>' + weekDots(vals, '#8B5CF6') + '</div></section>' +
     (todayE ? '<a href="#journal-new?id=' + todayE.id + '" class="card" style="display:flex;flex-direction:column;gap:6px"><span class="small muted" style="font-weight:600">Today · ' + fmtTime(todayE.t) + ' · ' + wc(todayE.text) + ' words</span><span style="font-size:15px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">' + esc(todayE.text) + '</span><span class="small" style="font-weight:700;color:#6233D6">Keep writing</span></a>' : '') +
-    '<h2 class="sec-label">Earlier</h2><section class="card list">' + (earlier.length ? earlier.map(function (e) {
+    '<div style="display:flex;justify-content:space-between;align-items:baseline"><h2 class="sec-label">Earlier</h2>' + (earlier.length ? '<span class="small muted" style="margin-right:4px">Swipe left to delete</span>' : '') + '</div><section class="card list">' + (earlier.length ? earlier.map(function (e) {
       var dt = parseKey(e.date);
-      return '<a href="#journal-past?id=' + e.id + '" class="row" style="min-height:64px"><div style="width:40px;display:flex;flex-direction:column;align-items:center"><span class="small muted" style="font-weight:700;font-size:10px">' + DOW[dt.getDay()].toUpperCase() + '</span><span style="font-size:18px;font-weight:800">' + dt.getDate() + '</span></div><div class="grow"><span style="font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(e.text.split('\n')[0]) + '</span><span class="s">' + wc(e.text) + ' words</span></div></a>';
+      return swRow('journal|' + e.id, 'Delete', '<a href="#journal-past?id=' + e.id + '" class="row" style="min-height:64px"><div style="width:40px;display:flex;flex-direction:column;align-items:center"><span class="small muted" style="font-weight:700;font-size:10px">' + DOW[dt.getDay()].toUpperCase() + '</span><span style="font-size:18px;font-weight:800">' + dt.getDate() + '</span></div><div class="grow"><span style="font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(e.text.split('\n')[0]) + '</span><span class="s">' + wc(e.text) + ' words</span></div></a>');
     }).join('') : '<div class="empty">Past entries show up here.</div>') + '</section></div>' +
     '<div class="bottom"><a href="#journal-new" class="btn" style="background:#6233D6">' + ic('pen', '#fff', 18) + 'New entry</a></div>';
 };
+/* v0.3-13: prompts from today's activity, rule-based */
+function journalSuggestions(k) {
+  var d = peek(k), out = [], g = S.goals, y = peek(keyOf(addDays(parseKey(k), -1)));
+  if (d) {
+    var lift = d.workouts.filter(function (w) { return w.kind !== 'cardio' && !w.quick; }).slice(-1)[0];
+    var cardio = d.workouts.filter(function (w) { return w.kind === 'cardio' && !w.quick; }).slice(-1)[0];
+    if (lift) { var top = lift.ex && lift.ex[0] ? lift.ex[0].name.toLowerCase() : 'strength'; out.push({ why: 'You finished ' + liftName(lift.kind), q: 'Is your ' + top + ' moving the way you want? What would help it climb?', color: COLORS.exercise }); }
+    else if (cardio) out.push({ why: 'You did ' + Math.round(cardio.min) + ' min of ' + (cardio.type || 'cardio').toLowerCase(), q: 'How did your body feel on the ' + (cardio.type || 'cardio').toLowerCase() + '? Would you change anything next time?', color: COLORS.exercise });
+    if (d.sleep && d.sleep.min < 360) out.push({ why: 'Under 6 hours of sleep', q: 'What kept you up last night, and what would make tonight easier?', color: COLORS.sleep });
+  }
+  if (y && y.drinks > 0) out.push({ why: y.drinks + ' drink' + (y.drinks === 1 ? '' : 's') + ' last night', q: 'How did last night\'s drinks affect how you felt today?', color: COLORS.vice });
+  S.books.forEach(function (b) { if (b.finishedAt && keyOf(new Date(b.finishedAt)) === k) out.push({ why: 'You finished ' + b.title, q: 'What will stay with you from ' + b.title + '?', color: COLORS.reading }); });
+  var st = 0; for (var x = parseKey(k); medMin(keyOf(x)) >= g.med && st < 400; x = addDays(x, -1)) st++;
+  if (st >= 3) out.push({ why: st + '-day meditation streak', q: 'What has a steady meditation habit changed for you lately?', color: COLORS.meditation });
+  var open = { reading: ['Reading goal still open', 'What got in the way of reading today?'], meditation: ['Meditation goal still open', 'What got in the way of sitting down to meditate today?'], exercise: ['No workout yet today', 'What would make it easier to fit a workout in tomorrow?'], nutrition: ['Protein goal still open', 'How did eating go today? What made protein hard to hit?'] };
+  ['reading', 'meditation', 'exercise', 'nutrition'].some(function (h) { if (habitProgress(h, k) < 1) { out.push({ why: open[h][0], q: open[h][1], color: COLORS[h] }); return true; } });
+  return out.slice(0, 3);
+}
+function promptBox(e) {
+  var sug = journalSuggestions(e.date);
+  if (!sug.length) return '<section class="card" style="background:#EBE3FD;display:flex;justify-content:space-between;align-items:center;gap:10px"><div style="display:flex;flex-direction:column;gap:2px"><span class="small" style="font-weight:700;color:#6233D6">OPTIONAL PROMPT</span><span style="font-size:15px;font-weight:700" id="prompt">' + esc(e.prompt || '') + '</span></div><button class="round" style="width:36px;height:36px" data-act="nextPrompt" aria-label="Another prompt">' + ic('sync', '#6233D6', 16) + '</button></section>';
+  return '<section class="jprompts" aria-label="Prompts"><div style="display:flex;justify-content:space-between;align-items:center;padding:0 4px"><span style="font-size:11px;font-weight:700;color:#5B2FC9;letter-spacing:.04em">FROM YOUR DAY · OPTIONAL</span><button class="jother" data-act="nextPrompt" aria-label="Show a general prompt instead">' + ic('sync', '#5B2FC9', 13, 2.6) + 'Other prompt</button></div>' +
+    sug.map(function (s, i) { var on = !e.general && e.prompt === s.q; return '<button class="jchip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-act="pickPrompt" data-k="' + i + '"><span class="dot" style="width:8px;height:8px;background:' + s.color + '"></span><span style="flex:1;display:flex;flex-direction:column;gap:1px"><span style="font-size:11px;font-weight:700;color:#5F5F66">' + esc(s.why) + '</span><span style="font-size:14px;font-weight:600;line-height:1.35">' + esc(s.q) + '</span></span></button>'; }).join('') +
+    (e.general ? '<span style="padding:2px 4px;font-size:14px;font-weight:600;color:#26262B" id="prompt">' + esc(e.prompt) + '</span>' : '') + '</section>';
+}
 V['journal-new'] = function (params) {
   var e = params.id ? S.journal.filter(function (x) { return x.id === params.id; })[0] : null;
   if (!e) { e = UI.draft; if (!e || e.saved) { e = UI.draft = { id: uid(), date: todayKey(), t: Date.now(), text: '', prompt: PROMPTS[Math.floor(Date.now() / 864e5) % PROMPTS.length] }; } }
   UI.editing = e;
   var dt = new Date(e.t), wc = e.text.trim() ? e.text.trim().split(/\s+/).length : 0;
   return '<div class="screen">' + '<header class="hdr"><a class="round" href="#' + (fromLog() ? 'log' : 'journal') + '" aria-label="Back">' + ic('back', '#111113', 20, 2.4) + '</a><div style="flex:1;display:flex;flex-direction:column"><h1 style="font-size:20px">' + (params.id ? 'Entry' : 'New entry') + '</h1><span class="small muted">' + DOWL[dt.getDay()] + ', ' + MON[dt.getMonth()] + ' ' + dt.getDate() + ' · ' + fmtTime(e.t) + '</span></div><a href="#journal" class="pill" style="background:#6233D6;color:#fff;border:none">Done</a></header>' +
-    '<section class="card" style="background:#EBE3FD;display:flex;justify-content:space-between;align-items:center;gap:10px"><div style="display:flex;flex-direction:column;gap:2px"><span class="small" style="font-weight:700;color:#6233D6">OPTIONAL PROMPT</span><span style="font-size:15px;font-weight:700" id="prompt">' + esc(e.prompt || '') + '</span></div><button class="round" style="width:36px;height:36px" data-act="nextPrompt" aria-label="Another prompt">' + ic('sync', '#6233D6', 16) + '</button></section>' +
+    promptBox(e) +
     '<section class="card"><textarea class="journal" placeholder="Start writing…" data-in="journal" aria-label="Journal entry">' + esc(e.text) + '</textarea></section>' +
     '<div style="display:flex;justify-content:space-between;align-items:center;padding:0 4px"><span class="small muted"><span id="wc">' + wc + '</span> words · saved as you type</span><button class="pill" data-act="dictate" id="micBtn">' + ic('mic', '#111113', 16) + '&nbsp;Dictate</button></div></div>';
 };
@@ -802,12 +880,12 @@ V.reading = function () {
     '<div style="display:flex;justify-content:space-between;align-items:center;margin:4px 4px 0"><h2 class="sec-label" style="margin:0">Currently reading</h2>' + (cur.length ? '<button class="addbookbtn" data-act="toggleAddBook" aria-expanded="' + !!UI.addingBook + '">' + ic('plus', '#1F63B8', 14, 3) + 'Add book</button>' : '') + '</div>' +
     (adding ? form : '') +
     cur.map(function (b) {
-      return '<a href="#book?id=' + b.id + '" class="card" style="display:flex;gap:14px;align-items:center">' + bookCover(b, 46, 66) + '<div style="flex:1;display:flex;flex-direction:column;gap:4px;min-width:0"><span style="font-size:16px;font-weight:800">' + esc(b.title) + '</span><span class="small muted">' + esc(b.author || '') + '</span>' +
+      return '<a href="#book?id=' + b.id + '&from=reading" class="card" style="display:flex;gap:14px;align-items:center">' + bookCover(b, 46, 66) + '<div style="flex:1;display:flex;flex-direction:column;gap:4px;min-width:0"><span style="font-size:16px;font-weight:800">' + esc(b.title) + '</span><span class="small muted">' + esc(b.author || '') + '</span>' +
         (b.pages ? '<div style="height:6px;background:#DCE9FB;border-radius:3px;overflow:hidden"><div style="height:100%;width:' + Math.min(100, (b.page || 0) / b.pages * 100) + '%;background:#2F7FE0"></div></div><span class="small muted">Page ' + (b.page || 0) + ' of ' + b.pages + ' · ' + Math.round((b.page || 0) / b.pages * 100) + '%</span>' : '<span class="small muted">Page ' + (b.page || 0) + '</span>') +
         '</div></a>';
     }).join('') +
     '<a href="#library" class="card" style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:15px;font-weight:700">Library</span><span class="small muted" style="display:flex;align-items:center;gap:4px">' + finished + ' book' + (finished === 1 ? '' : 's') + ic('chev', '#8A8A92', 16) + '</span></a>' +
-    '<section class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px"><h2 style="margin:0;font-size:15px;font-weight:700">This week</h2><span class="small muted">' + Math.round(weekMin) + ' min · ' + onGoal + ' day' + (onGoal === 1 ? '' : 's') + ' on goal</span></div>' + bars(days, 110) + '</section></div>' +
+    '<a href="#reading-week" class="card" aria-label="This week, see sessions" style="display:block"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px"><h2 style="margin:0;font-size:15px;font-weight:700;display:flex;align-items:center;gap:4px">This week' + ic('chev', '#8A8A92', 14, 2.6) + '</h2><span class="small muted">' + Math.round(weekMin) + ' min · ' + onGoal + ' day' + (onGoal === 1 ? '' : 's') + ' on goal</span></div>' + bars(days, 110) + '</a></div>' + // v0.3-21
     '<div class="bottom"><a href="#reading-session" class="btn" style="background:#1F63B8">' + (S.activeRead && S.activeRead.started ? 'Back to reading timer' : 'Start reading timer') + '</a></div>';
 };
 /* v0.2-20: one timer, several books; time is split by how long each book is selected */
@@ -846,19 +924,37 @@ V['reading-session'] = function () {
     '<p class="note">' + (cur.length > 1 ? 'Switch books any time; the timer keeps going and each book gets the time it was selected. ' : '') + 'Sessions under 1 minute aren\'t saved, page numbers included.</p>' +
     '</div><div class="bottom">' + bottom + '</div>';
 };
+/* v0.3-21: this week's reading sessions in a sheet over Reading */
+V['reading-week'] = function () {
+  var tk = todayKey(), rows = [];
+  weekKeys().forEach(function (k) { var d = peek(k); if (d && k <= tk) d.reading.forEach(function (r, i) { rows.push({ k: k, r: r, i: i }); }); });
+  rows.reverse();
+  var total = sum(rows, function (x) { return n(x.r.min); });
+  var body = '<div class="grab"></div><div style="display:flex;justify-content:space-between;align-items:center"><div style="display:flex;flex-direction:column;gap:2px"><h1 style="margin:0;font-size:22px;font-weight:800;letter-spacing:-.02em">This week</h1><span class="small muted" style="font-size:13px;font-weight:600">' + Math.round(total) + ' min · ' + rows.length + ' session' + (rows.length === 1 ? '' : 's') + '</span></div><button class="round" data-act="closeSheet" aria-label="Close">' + ic('close', '#111113', 18, 2.6) + '</button></div>' +
+    '<div class="card list">' + (rows.length ? rows.map(function (x) {
+      var dt = parseKey(x.k), b = book(x.r.book), title = b ? b.title : 'Reading', t = x.r.t ? fmtTime(x.r.t) : '';
+      return swRow('readsess|' + x.k + '|' + x.i, 'Delete', '<div class="row" style="min-height:60px"><div style="width:40px;display:flex;flex-direction:column;align-items:center;flex-shrink:0"><span class="small muted" style="font-weight:700;font-size:11px">' + DOW[dt.getDay()].toUpperCase() + '</span><span style="font-size:18px;font-weight:800">' + dt.getDate() + '</span></div><div class="grow"><span class="t">' + esc(title) + '</span><span class="s">' + (t ? t : '') + (x.r.page ? (t ? ' · ' : '') + 'to page ' + x.r.page : '') + '</span></div><span style="font-size:15px;font-weight:800">' + Math.round(n(x.r.min)) + ' min</span></div>');
+    }).join('') : '<div class="empty">No reading sessions this week.</div>') + '</div>' +
+    '<p class="note" style="margin:0 4px">Swipe a session left to delete it. Its minutes come off this week\'s totals. The page you\'re on stays the same.</p>';
+  return V.reading() + '<div class="sheet-back" data-act="closeSheet"><section class="sheet" data-stop="1" aria-label="This week\'s reading sessions">' + body + '</section></div>';
+};
 V.library = function () {
-  var year = UI.libYear || String(new Date().getFullYear());
+  var year = UI.libYear || String(new Date().getFullYear()), status = UI.libStatus || 'All'; // v0.3-18..20
   var fin = S.books.filter(function (b) { return b.finishedAt && (year === 'All' || String(new Date(b.finishedAt).getFullYear()) === year); }).sort(function (a, b) { return b.finishedAt - a.finishedAt; });
+  var cur = S.books.filter(function (b) { return !b.finishedAt; }).sort(function (a, b) { return (b.startedAt || 0) - (a.startedAt || 0); });
+  var list = (status === 'Finished' ? [] : cur).concat(status === 'In progress' ? [] : fin);
   var mins = function (b) { var t = 0; Object.keys(S.days).forEach(function (k) { S.days[k].reading.forEach(function (r) { if (r.book === b.id) t += n(r.min); }); }); return t; };
   var pages = sum(fin, function (b) { return n(b.pages); }), hours = sum(fin, mins) / 60;
   var cy = new Date().getFullYear();
   return '<div class="screen">' + hdr('Library', 'reading') +
     '<section class="card" style="display:flex;justify-content:space-around;text-align:center">' + [[fin.length, 'books'], [comma(pages), 'pages'], [Math.round(hours) + ' h', 'read']].map(function (x) { return '<div><div style="font-size:22px;font-weight:800">' + x[0] + '</div><div class="small muted">' + x[1] + '</div></div>'; }).join('') + '</section>' +
+    '<div class="seg" role="tablist" aria-label="Filter by status">' + ['All', 'In progress', 'Finished'].map(function (s) { var on = s === status; return '<button role="tab" aria-selected="' + on + '" class="' + (on ? 'on' : '') + '" data-act="libStatus" data-k="' + s + '">' + s + '</button>'; }).join('') + '</div>' +
     '<div class="pills">' + [String(cy), String(cy - 1), 'All'].map(function (y) { var on = y === year; return '<button class="pill" style="background:' + (on ? '#111113' : '#fff') + ';color:' + (on ? '#fff' : '#111113') + ';border:' + (on ? 'none' : '1px solid #E3E3E8') + '" data-act="libYear" data-k="' + y + '">' + y + '</button>'; }).join('') + '</div>' +
-    '<section class="card list">' + (fin.length ? fin.map(function (b, i) {
-      var cov = ['#2F7FE0', '#AFCDF4', '#1F63B8', '#DCE9FB', '#5C9BEA', '#174A8A'][i % 6], f = new Date(b.finishedAt);
-      return '<a href="#book?id=' + b.id + '" class="row" style="min-height:72px"><div style="width:36px;height:52px;border-radius:6px;background:' + cov + ';flex-shrink:0"></div><div class="grow"><span class="t">' + esc(b.title) + '</span><span class="s">' + esc(b.author || '') + (b.pages ? ' · ' + b.pages + ' pages' : '') + ' · ' + fmtDur(mins(b)) + '</span></div><span class="small muted">' + MON[f.getMonth()] + ' ' + f.getDate() + '</span></a>';
-    }).join('') : '<div class="empty">Books you finish show up here.</div>') + '</section></div>';
+    '<section class="card list">' + (list.length ? list.map(function (b) {
+      var f = b.finishedAt ? new Date(b.finishedAt) : null;
+      var meta = esc(b.author || '') + (f ? (b.pages ? ' · ' + b.pages + ' pages' : '') : ' · page ' + (b.page || 0) + (b.pages ? ' of ' + b.pages : '')) + ' · ' + fmtDur(mins(b));
+      return '<a href="#book?id=' + b.id + '" class="row" style="min-height:72px">' + bookCover(b, 36, 52) + '<div class="grow"><span class="t">' + esc(b.title) + '</span><span class="s">' + meta + '</span></div>' + (f ? '<span class="small muted">' + MON[f.getMonth()] + ' ' + f.getDate() + '</span>' : '<span class="small" style="font-weight:700;color:#1F63B8;background:#DCE9FB;border-radius:8px;padding:4px 8px;white-space:nowrap">In progress</span>') + '</a>';
+    }).join('') : '<div class="empty">' + (status === 'In progress' ? 'No books in progress.' : 'Books you finish show up here.') + '</div>') + '</section></div>';
 };
 V.book = function (params) {
   var b = book(params.id); if (!b) return V.library();
@@ -866,8 +962,9 @@ V.book = function (params) {
   Object.keys(S.days).sort().forEach(function (k) { S.days[k].reading.forEach(function (r) { if (r.book === b.id) sess.push({ k: k, m: n(r.min) }); }); });
   var total = sum(sess, function (s) { return s.m; }), daysN = Object.keys(sess.reduce(function (a, s) { a[s.k] = 1; return a; }, {})).length;
   var rating = b.rating || 0;
-  return '<div class="screen">' + hdr('Library', 'library') +
-    '<section class="card" style="display:flex;gap:14px;align-items:center"><div style="width:60px;height:86px;border-radius:8px;background:#2F7FE0"></div><div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:18px;font-weight:800">' + esc(b.title) + '</span><span class="small muted">' + esc(b.author || '') + '</span>' + (b.finishedAt ? '<span class="small" style="font-weight:700;color:#1F63B8">Finished ' + MON[new Date(b.finishedAt).getMonth()] + ' ' + new Date(b.finishedAt).getDate() + '</span>' : '') + '</div></section>' +
+  var fd = b.finishedAt ? new Date(b.finishedAt) : null, st = fd ? 'Finished ' + MON[fd.getMonth()] + ' ' + fd.getDate() : 'In progress · page ' + (b.page || 0) + (b.pages ? ' of ' + b.pages : '');
+  return '<div class="screen">' + hdr(b.title, params.from === 'reading' ? 'reading' : 'library') + // v0.3-15/16
+    '<section class="card" style="display:flex;gap:16px;align-items:center">' + bookCover(b, 72, 104) + '<div style="display:flex;flex-direction:column;gap:4px;min-width:0"><span style="font-size:18px;font-weight:800">' + esc(b.title) + '</span><span class="small muted">' + esc(b.author || '') + '</span><span class="small" style="align-self:flex-start;font-weight:700;border-radius:8px;padding:4px 8px;color:' + (fd ? '#146B36' : '#1F63B8') + ';background:' + (fd ? '#DDF2E3' : '#DCE9FB') + '">' + st + '</span></div></section>' + // v0.3-17
     '<div class="grid4" style="gap:8px">' + [[b.pages || '—', 'pages'], [fmtDur(total), 'read'], [sess.length, 'sessions'], [daysN, 'days']].map(function (x) { return '<div class="tile" style="text-align:center;padding:12px 6px"><div style="font-size:17px;font-weight:800">' + x[0] + '</div><div class="small muted">' + x[1] + '</div></div>'; }).join('') + '</div>' +
     (sess.length ? '<section class="card"><h2 style="margin:0 0 10px;font-size:15px;font-weight:700">Reading sessions</h2>' + bars(sess.slice(-20).map(function (s) { return { v: s.m, l: '', c: s.m >= S.goals.read ? '#2F7FE0' : '#AFCDF4' }; }), 100) + '</section>' : '') +
     '<section class="card" style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:15px;font-weight:700">Your rating</span><div class="stars">' + [1, 2, 3, 4, 5].map(function (k) { return '<button data-act="rate" data-k="' + b.id + '|' + k + '" aria-label="' + k + ' stars"><svg width="28" height="28" viewBox="0 0 24 24" fill="' + (k <= rating ? '#2F7FE0' : 'none') + '" stroke="' + (k <= rating ? '#2F7FE0' : '#C9C9D0') + '" stroke-width="1.8" stroke-linejoin="round">' + ICON.star + '</svg></button>'; }).join('') + '</div></section>' +
@@ -965,24 +1062,15 @@ function finishMed(early) {
 /* Vice */
 V.vice = function () {
   var w = weekStats(), g = S.goals, tk = todayKey(), d = peek(tk), tonight = d ? d.drinks : 0, m = monday(new Date());
-  var drinksWeek = w.keys.map(function (k) { var x = peek(k); return x ? x.drinks : 0; });
   var note = tonight === 0 ? 'Nothing logged tonight. Tap + if you have a drink.' : tonight < g.perNight ? (w.nights <= g.nights ? 'This counts as a drinking night. ' : '') + (g.perNight - tonight) + ' left before your nightly max.' : tonight === g.perNight ? 'That is your ' + g.perNight + '-drink max for tonight.' : 'Over your ' + g.perNight + '-drink max tonight.';
-  var hist = [];
-  for (var i = 4; i >= 1; i--) {
-    var ref = addDays(m, -7 * i), ks = weekKeys(ref), nn = 0, dd = 0, any = false;
-    ks.forEach(function (k) { var x = peek(k); if (x) { any = true; if (x.drinks > 0) { nn++; dd += x.drinks; } } });
-    var over = ks.some(function (k) { var x = peek(k); return x && x.drinks > g.perNight; });
-    if (any) hist.push({ week: MON[ref.getMonth()] + ' ' + ref.getDate(), nights: nn, drinks: dd, ok: nn <= g.nights && !over });
-  }
-  var nl = Math.max(0, g.nights - w.nights), maxWk = g.nights * g.perNight;
+  var nl = Math.max(0, g.nights - w.nights);
   return '<div class="screen">' + hdr('Vice', '', 'Week of ' + MON[m.getMonth()] + ' ' + m.getDate()) +
     '<div class="pills"><span class="pill" style="background:#111113;color:#fff;border:none">Alcohol</span><span class="pill" style="color:#8A8A92">+ Add tracker · later</span></div>' +
     '<section class="card" style="display:flex;align-items:center;gap:18px">' + ring(110, 44, 12, '#E5484D', g.nights ? w.nights / g.nights : 0, 0.16, '<text x="55" y="60" text-anchor="middle" font-family="Inter,sans-serif" font-size="22" font-weight="800" fill="#111113">' + w.nights + '/' + g.nights + '</text>') +
     '<div style="display:flex;flex-direction:column;gap:4px"><span class="small muted" style="font-weight:600">nights</span><span style="font-size:18px;font-weight:800">' + (w.nights > g.nights ? 'Over by ' + (w.nights - g.nights) : nl + ' night' + (nl === 1 ? '' : 's') + ' left') + '</span><span class="small muted">Resets Monday</span></div></section>' +
-    '<section class="card" style="display:flex;flex-direction:column;gap:10px"><div style="display:flex;justify-content:space-between"><span style="font-size:15px;font-weight:700">Drinks this week</span><span class="small muted">' + w.drinks + ' of ' + maxWk + ' max</span></div>' + weekDots(drinksWeek.map(function (x) { return x > 0; }), '#C62F35', drinksWeek.map(function (x) { return x ? String(x) : ''; })) + '</section>' +
+    habitCal('vice') +
     '<section class="card" style="display:flex;flex-direction:column;gap:12px"><div style="display:flex;justify-content:space-between;align-items:center"><div style="display:flex;flex-direction:column"><span style="font-size:15px;font-weight:700">Tonight</span><span class="small muted">Standard drinks · max ' + g.perNight + '</span></div><div class="stepper"><button data-act="drink" data-k="-1" aria-label="One fewer">−</button><span style="font-size:32px;font-weight:800;min-width:30px;text-align:center">' + tonight + '</span><button data-act="drink" data-k="1" aria-label="One more">+</button></div></div><span class="small" style="color:' + (tonight > g.perNight ? '#B3262C' : '#5F5F66') + '">' + note + '</span></section>' +
-    '<section class="card list"><div style="display:flex;justify-content:space-between;align-items:baseline;padding-top:10px"><h2 style="margin:0;font-size:15px;font-weight:700">Last 4 weeks</h2><span class="small muted">' + (hist.length ? hist.filter(function (h) { return h.ok; }).length + ' of ' + hist.length + ' within your limits' : '') + '</span></div>' +
-    (hist.length ? hist.map(function (h) { return '<div class="row"><span class="t" style="width:70px">' + h.week + '</span><span class="grow s">' + h.nights + ' night' + (h.nights === 1 ? '' : 's') + ' · ' + h.drinks + ' drink' + (h.drinks === 1 ? '' : 's') + '</span><span class="dot" style="width:10px;height:10px;border-radius:5px;background:' + (h.ok ? '#22A04B' : '#E5484D') + '"></span></div>'; }).join('') : '<div class="empty">Past weeks show up here.</div>') + '</section></div>';
+    '</div>';
 };
 
 /* Settings & goals */
@@ -990,9 +1078,9 @@ V.settings = function () {
   var u = S.settings.units;
   function seg(list, cur, act) { return '<div class="seg" style="width:140px">' + list.map(function (l) { return '<button class="' + (l === cur ? 'on' : '') + '" data-act="' + act + '" data-k="' + l + '">' + l + '</button>'; }).join('') + '</div>'; }
   return '<div class="screen">' + hdr('Settings') +
-    '<a href="#goals" class="card" style="display:flex;justify-content:space-between;align-items:center"><div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:16px;font-weight:800">Goals</span><span class="small muted">Targets for 6 habits and your Vice limits</span></div>' + ic('chev', '#8A8A92', 18) + '</a>' +
+    '<a href="#goals" class="goalstile"><svg width="48" height="48" viewBox="0 0 160 160" aria-hidden="true" style="flex-shrink:0"><g transform="rotate(-90 80 80)" fill="none" stroke-width="18" stroke-linecap="round">' + HABITS.map(function (h, i) { return '<circle cx="80" cy="80" r="62" stroke="' + COLORS[h.key] + '" stroke-dasharray="51 339" stroke-dashoffset="' + (-65 * i) + '"/>'; }).join('') + '</g></svg><div style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:16px;font-weight:700">Goals</span><span style="font-size:13px;color:#C9C9D0">Targets for 6 habits and your Vice limits</span></div>' + ic('chev', '#FFFFFF', 18, 2.4) + '</a>' + // v0.3-23
     (function () { var on = S.vacation && S.vacation.on, since = on && S.vacation.since ? parseKey(S.vacation.since) : null;
-      return '<h2 class="sec-label">Away</h2><section class="card vacrow' + (on ? ' on' : '') + '"><span class="vacic">' + ic('globe', '#0B7D72', 18, 2.2) + '</span><div class="grow" style="display:flex;flex-direction:column;gap:1px"><span style="font-size:15px;font-weight:600">Vacation mode</span><span class="small muted">' + (on ? 'On since ' + DOW[since.getDay()] + ', ' + MON[since.getMonth()] + ' ' + since.getDate() : 'Mark days away so they don\'t count against you') + '</span></div><button class="toggle' + (on ? ' on' : '') + '" role="switch" aria-checked="' + !!on + '" aria-label="Vacation mode" data-act="vacToggle"></button></section>'; })() +
+      return '<h2 class="sec-label">Away</h2><section class="card vacrow' + (on ? ' on' : '') + '"><span class="vacic">' + ic('palm', '#B8860B', 20, 2) + '</span><div class="grow" style="display:flex;flex-direction:column;gap:1px"><span style="font-size:15px;font-weight:600">Vacation mode</span><span class="small muted">' + (on ? 'On since ' + DOW[since.getDay()] + ', ' + MON[since.getMonth()] + ' ' + since.getDate() : 'Mark days away so they don\'t count against you') + '</span></div><button class="toggle' + (on ? ' on' : '') + '" role="switch" aria-checked="' + !!on + '" aria-label="Vacation mode" data-act="vacToggle"></button></section>'; })() +
     '<h2 class="sec-label">Units</h2><section class="card list"><div class="row"><span class="grow t">Weight</span>' + seg(['lbs', 'kg'], u.weight, 'unitW') + '</div><div class="row"><span class="grow t">Distance</span>' + seg(['mi', 'km'], u.dist, 'unitD') + '</div></section>' +
     '<h2 class="sec-label">Apple Health</h2><a href="#health" class="card list"><div class="row"><div class="grow"><span class="t">Sleep and steps shortcut</span><span class="s">' + (S.lastSync ? 'Last synced ' + new Date(S.lastSync).toLocaleString() : 'Not set up yet') + '</span></div>' + ic('chev', '#8A8A92', 18) + '</div></a>' +
     '<h2 class="sec-label">Food database</h2><section class="card list"><label class="row"><div class="grow"><span class="t">USDA API key</span><span class="s">Optional. The shared free key allows about 30 searches an hour. Get your own free key at fdc.nal.usda.gov.</span></div></label><input class="plain" style="height:44px;font-size:15px;border-top:1px solid #EEEEF1" placeholder="Paste key (optional)" value="' + esc(S.settings.usdaKey) + '" data-in="usdaKey"></section>' +
@@ -1006,9 +1094,9 @@ V.goals = function () {
   var maint = S.settings.maint, pct = Math.round((n(g.kcal) / maint - 1) * 100), gkg = (n(g.protein) / (S.settings.weightLbs / 2.2046)).toFixed(1);
   function row(key, label, hint, unit) { return '<label class="row"><div class="grow"><span class="t">' + label + '</span><span class="s">' + hint + '</span></div><input inputmode="decimal" value="' + esc(g[key]) + '" data-in="goal" data-k="' + key + '" style="width:76px;height:40px;border:none;border-radius:10px;background:#F4F4F6;text-align:center;font-size:17px;font-weight:800;outline:none"><span class="small muted" style="width:58px">' + unit + '</span></label>'; }
   var groups = [
-    ['Exercise', '#F2622E', 'Daily ring: steps', [row('steps', 'Steps', 'From Apple Health', 'per day'), row('strength', 'Strength days', 'Push, pull and legs at least once', 'per week'), row('cardio', 'Cardio', 'Guideline is 150 to 300', 'min / wk')]],
+    ['Exercise', '#F2622E', 'Daily ring: any workout', [row('steps', 'Steps', 'Secondary goal, not part of the ring', 'per day'), row('strength', 'Strength days', 'Push, pull and legs at least once', 'per week'), row('cardio', 'Cardio', 'Guideline is 150 to 300', 'min / wk')]],
     ['Nutrition', '#22A04B', 'Daily ring: protein', [row('kcal', 'Calories', (pct > 0 ? '+' : pct < 0 ? '−' : '') + Math.abs(pct) + '% of maintenance (' + comma(maint) + ')', 'kcal'), row('protein', 'Protein', gkg + ' g per kg at ' + S.settings.weightLbs + ' lbs', 'g'), row('fiber', 'Fiber', 'Aim for 25 g or more', 'g')]],
-    ['Sleep', '#4B47C9', 'Daily ring', [row('sleep', 'Time asleep', 'Read from Whoop', 'hours'), row('window', 'Bed and wake window', 'Keeps your schedule steady', '± min')]],
+    ['Sleep', '#4B47C9', 'Daily ring', [row('sleep', 'Time asleep', 'Read from Whoop', 'hours'), row('window', 'Bed and wake window', 'Keeps your schedule steady', '± min')], 'Today\'s sleep ring reflects how you slept last night, so it fills in each morning once Whoop syncs.'],
     ['Meditation', '#0FA294', 'Daily ring', [row('med', 'Session', 'Each day', 'min')]],
     ['Reading', '#2F7FE0', 'Daily ring', [row('read', 'Reading time', 'Each day', 'min')]],
     ['Journal', '#8B5CF6', 'Daily ring', [row('journal', 'Entries', 'Closes on days you write', 'per week')]],
@@ -1016,8 +1104,8 @@ V.goals = function () {
   ];
   return '<div class="screen">' + hdr('Goals', 'settings', 'Tap a number to edit') +
     '<section class="card" style="display:flex;flex-direction:column;gap:10px"><span style="font-size:15px;font-weight:800">Weight goal</span><div class="seg" role="radiogroup" aria-label="Weight goal">' + ['bulk', 'recomp', 'diet'].map(function (k) { var on = (UI.goalsPlan || S.settings.plan) === k; return '<button role="radio" aria-checked="' + on + '" class="' + (on ? 'on' : '') + '" data-act="goalsPlan" data-k="' + k + '">' + PLANS[k].label + '</button>'; }).join('') + '</div><span class="small muted" style="line-height:1.45">' + PLANS[UI.goalsPlan || S.settings.plan].what + ' Picking one resets calories and protein below.</span></section>' +
-    '<section class="card list"><label class="row"><div class="grow"><span class="t">Body weight</span><span class="s">Sets your protein suggestion</span></div><input inputmode="decimal" value="' + S.settings.weightLbs + '" data-in="setWeight" style="width:76px;height:40px;border:none;border-radius:10px;background:#F4F4F6;text-align:center;font-size:17px;font-weight:800;outline:none"><span class="small muted" style="width:58px">lbs</span></label><label class="row"><div class="grow"><span class="t">Maintenance</span><span class="s">Calories to hold your weight</span></div><input inputmode="numeric" value="' + S.settings.maint + '" data-in="setMaint" style="width:76px;height:40px;border:none;border-radius:10px;background:#F4F4F6;text-align:center;font-size:17px;font-weight:800;outline:none"><span class="small muted" style="width:58px">kcal</span></label></section>' +
-    groups.map(function (gr) { var vice = gr[0].indexOf('Vice') === 0; return '<section class="card list"><div style="display:flex;justify-content:space-between;align-items:center;padding-top:12px"><span class="lbl" style="font-size:15px;font-weight:800;color:#111113"><span class="dot" style="background:' + gr[1] + '"></span>' + gr[0] + '</span><span class="small" style="font-weight:700;padding:4px 8px;border-radius:8px;background:' + (vice ? '#FDECEC' : '#F4F4F6') + ';color:' + (vice ? '#B3262C' : '#5F5F66') + '">' + gr[2] + '</span></div>' + gr[3].join('') + '</section>'; }).join('') +
+    '<section class="card list"><label class="row"><div class="grow"><span class="t">Body weight</span><span class="s">Sets your protein suggestion</span></div><input inputmode="decimal" value="' + S.settings.weightLbs + '" data-in="setWeight" id="gWeight" style="width:76px;height:40px;border:none;border-radius:10px;background:#F4F4F6;text-align:center;font-size:17px;font-weight:800;outline:none"><span class="small muted" style="width:58px">lbs</span></label><label class="row"><div class="grow"><span class="t">Maintenance</span><span class="s">Calories to hold your weight</span></div><input inputmode="numeric" value="' + S.settings.maint + '" data-in="setMaint" id="gMaint" style="width:76px;height:40px;border:none;border-radius:10px;background:#F4F4F6;text-align:center;font-size:17px;font-weight:800;outline:none"><span class="small muted" style="width:58px">kcal</span></label></section>' +
+    groups.map(function (gr) { var vice = gr[0].indexOf('Vice') === 0; return '<section class="card list"><div style="display:flex;justify-content:space-between;align-items:center;padding-top:12px"><span class="lbl" style="font-size:15px;font-weight:800;color:#111113"><span class="dot" style="background:' + gr[1] + '"></span>' + gr[0] + '</span><span class="small" style="font-weight:700;padding:4px 8px;border-radius:8px;background:' + (vice ? '#FDECEC' : '#F4F4F6') + ';color:' + (vice ? '#B3262C' : '#5F5F66') + '">' + gr[2] + '</span></div>' + gr[3].join('') + (gr[4] ? '<p class="note" style="margin:0;padding:2px 0 12px">' + gr[4] + '</p>' : '') + '</section>'; }).join('') +
     '<p class="note">Defaults come from your research spec. Only the six healthy habits count toward the Today ring; Vice limits are tracked separately.</p></div>' +
     '<div class="bottom"><button class="btn" data-act="saveGoals">Save goals</button></div>';
 };
@@ -1029,7 +1117,7 @@ V.upgrade = function () {
     '<h1 style="margin:0;font-size:30px;font-weight:800;letter-spacing:-.02em">Habits has been updated</h1>' +
     '<p style="margin:0;color:#5F5F66;font-size:15px;line-height:1.5">Each new version starts fresh so you can try everything again, setup included. Starting fresh erases what is saved on this phone from v' + esc(pendingUpgrade) + '.</p>' +
     '<section class="card" style="display:flex;flex-direction:column;gap:10px"><span style="font-size:15px;font-weight:700">Want to keep your data?</span><span class="small muted" style="line-height:1.5">Save a backup file first. You can bring it back later from Settings, then Restore from backup.</span><button class="btn light" style="flex:0 0 52px" data-act="backup">Back up everything</button></section>' +
-    '<p class="note"><a class="link" href="https://claude.ai/artifact/Xv78je8xQUjVKtCkDrGERU" target="_blank" rel="noopener">What\'s new in v' + APP_VERSION + '</a></p></div>' +
+    '<p class="note"><a class="link" href="' + CHANGES_URL + '" target="_blank" rel="noopener">What\'s new in v' + APP_VERSION + '</a></p></div>' +
     '<div class="bottom"><button class="btn" data-act="upReset">Start fresh</button></div>';
 };
 function upReset() {
@@ -1070,7 +1158,8 @@ V.onboarding = function () {
     body = '<h1 style="margin:0;font-size:28px;font-weight:800">Put it on your Home Screen</h1><p style="margin:0;color:#5F5F66;font-size:15px;line-height:1.5">So it opens like an app:</p><section class="card" style="font-size:15px;line-height:1.6"><ol style="margin:0;padding-left:20px"><li>Tap the <b>Share</b> button in Safari.</li><li>Tap <b>Add to Home Screen</b>.</li><li>Turn <b>Open as Web App</b> off, so the Apple Health shortcut and the app share the same data.</li><li>Tap <b>Add</b>.</li></ol></section>';
     cta = 'Go to Today';
   }
-  return '<div class="screen" style="gap:18px">' + dots + body + '</div><div class="bottom" style="flex-direction:column"><button class="btn" data-act="obNext" style="flex:0 0 56px">' + cta + '</button>' + (step === 1 ? '<button class="small muted" style="font-weight:700;padding:6px" data-act="obSkip">Not now</button>' : '') + '</div>';
+  var anim = UI.obAnim; UI.obAnim = false; // v0.3-01: steps slide in instead of jumping
+  return '<div class="screen" style="gap:18px">' + dots + '<div class="obstep' + (anim ? ' obin' : '') + '">' + body + '</div></div><div class="bottom" style="flex-direction:column"><button class="btn" data-act="obNext" style="flex:0 0 56px">' + cta + '</button>' + (step === 1 ? '<button class="small muted" style="font-weight:700;padding:6px" data-act="obSkip">Not now</button>' : '') + '</div>';
 };
 function obGoals(protein, kcal, plan) {
   var p = PLANS[plan || 'recomp'];
@@ -1095,7 +1184,7 @@ function render() {
   if (!fn) fn = V.today;
   var y = window.scrollY, same = lastRendered === location.hash;
   var prevName = lastName;
-  var pair = function (a, b) { return (a === 'today' && b === 'log') || (a === 'exercise' && b === 'preview') || (a === 'log' && b === 'preview'); };
+  var pair = function (a, b) { return (a === 'today' && b === 'log') || (a === 'trends' && b === 'log') || (a === 'exercise' && b === 'preview') || (a === 'log' && b === 'preview') || (a === 'reading' && b === 'reading-week'); };
   var keepPage = !same && (pair(prevName, r.name) || pair(r.name, prevName));
   lastRendered = location.hash; lastName = r.name;
   document.body.classList.toggle('static', same || !!UI.sheetClosed);
@@ -1103,21 +1192,26 @@ function render() {
   UI.sheetClosed = false;
   app.innerHTML = fn(r.params);
   if (UI.keepScroll) { window.scrollTo(0, y); UI.keepScroll = false; }
-  document.body.style.background = r.name === 'meditate' ? '#0E2B28' : '';
+  document.body.style.background = r.name === 'meditate' ? '#0E2B28' : r.name === 'cardio' ? '#E9C3A8' : '';
   if (r.name === 'meditate') keepAwake(true);
-  bindSwipes();
+  bindSwipes(); bindRowSwipes();
 }
 function rerender() { UI.keepScroll = true; render(); }
 window.addEventListener('hashchange', function () {
   var prev = route.name;
   route = parseHash();
   if (prev === 'meditate' && route.name !== 'meditate' && med) { stopSound(); keepAwake(false); med = null; }
-  if (prev === 'food' && route.name !== 'food' && route.name !== 'food-new') { UI.cart = []; UI.q = ''; UI.results = null; UI.scanOpened = false; }
+  if (prev === 'food' && route.name !== 'food' && route.name !== 'food-new') { UI.cart = []; UI.q = ''; UI.results = null; UI.scanOpened = false; UI.logTime = null; }
   if (route.name !== 'food') UI.scanOpened = false;
   if (prev === 'goals') { UI.goalsDraft = null; UI.goalsPlan = null; }
-  if (prev === 'workout') { UI.renaming = false; UI.renameDraft = null; }
+  if (prev === 'workout') { UI.renaming = false; UI.renameDraft = null; UI.exRen = null; UI.exRenDraft = null; }
   if (prev === 'reading-session' && S.activeRead && !S.activeRead.started) { S.activeRead = null; save(); }
-  if (prev === 'trends' && route.name !== 'trends') { UI.trHide = {}; UI.trOff = 0; } // v0.2-23: filters reset on leaving Trends
+  if (prev === 'trends' && route.name !== 'trends' && route.name !== 'log') UI.trOff = 0; // v0.3-10: the goal filter is kept now
+  if (route.name === 'log' && route.params.from === 'trends') UI.logFrom = 'trends'; // v0.3-07
+  if (route.name === 'today' || route.name === 'trends') UI.logFrom = null;
+  if (prev === 'exercise' && route.name !== 'preview') UI.exCalOff = 0;
+  if (prev === 'vice') UI.viceCalOff = 0;
+  if (prev === 'library' && route.name !== 'book') UI.libStatus = null;
   if (prev === 'reading') UI.addingBook = false;
   if (UI.modal) { UI.modal = null; drawModal(); }
   if (prev === 'food-new') UI.custom = null;
@@ -1141,22 +1235,26 @@ setInterval(function () {
 /* ---------- actions ---------- */
 var A = {};
 A.upReset = upReset;
+function sheetDest() { return route.name === 'preview' ? (fromLog() ? 'log' : 'exercise') : route.name === 'reading-week' ? 'reading' : (route.name === 'log' && UI.logFrom === 'trends') ? 'trends' : ''; }
 A.closeSheet = function () { // v0.2-03: slide the sheet down before leaving
-  var dest = route.name === 'preview' ? (fromLog() ? 'log' : 'exercise') : '';
+  var dest = sheetDest();
   var back = document.querySelector('.sheet-back');
   if (!back || back.classList.contains('closing')) { go(dest); return; }
   back.classList.add('closing');
   setTimeout(function () { UI.sheetClosed = true; go(dest); }, 220);
 };
+A.calRange = function (k) { var p = k.split('|'), key = p[0] === 'ex' ? 'exCal' : 'viceCal'; UI[key] = p[1]; UI[key + 'Off'] = 0; rerender(); };
+A.calPrev = function (w) { var key = (w === 'ex' ? 'exCal' : 'viceCal') + 'Off'; UI[key] = (UI[key] || 0) - 1; rerender(); };
+A.calNext = function (w) { var key = (w === 'ex' ? 'exCal' : 'viceCal') + 'Off'; if ((UI[key] || 0) < 0) { UI[key]++; rerender(); } };
 A.drinkAdd = function () { var d = day(); d.drinks = (d.drinks || 0) + 1; save(); rerender(); };
 A.drinkSub = function () { var d = day(); d.drinks = Math.max(0, (d.drinks || 0) - 1); save(); rerender(); };
 A.range = function (k) { UI.range = k; UI.trOff = 0; rerender(); };
 A.trPrev = function () { UI.trOff = (UI.trOff || 0) - 1; rerender(); };
 A.trNext = function () { if ((UI.trOff || 0) < 0) { UI.trOff++; rerender(); } };
 A.trToggle = function (k) { // keep at least one goal in the rings
-  var h = UI.trHide || (UI.trHide = {}), nx = Object.assign({}, h); nx[k] = !h[k];
+  var h = S.trHide || (S.trHide = {}), nx = Object.assign({}, h); nx[k] = !h[k];
   if (!HABITS.filter(function (x) { return !nx[x.key]; }).length) { toast('Keep at least one goal on'); return; }
-  UI.trHide = nx; rerender();
+  S.trHide = nx; save(); rerender();
 };
 A.delFood = function (id) { var d = day(); d.foods = d.foods.filter(function (f) { return f.id !== id; }); save(); rerender(); };
 A.toggleUsual = function (id) {
@@ -1179,14 +1277,18 @@ A.amtAdd = function () {
   if (route.name === 'food') rerender(); else go('food');
 };
 function r1(x) { return Math.round(x * 10) / 10; }
+function logStamp() { // v0.3-03: the picked time, always today
+  if (!UI.logTime) return Date.now();
+  var p = UI.logTime.split(':'), d = new Date(); d.setHours(+p[0] || 0, +p[1] || 0, 0, 0); return d.getTime();
+}
 A.addCart = function () {
   var c = cart(); if (!c.length) return;
   var d = day();
   c.forEach(function (x) {
-    d.foods.push({ id: uid(), name: x.name, serving: x.serving, kcal: n(x.kcal), p: n(x.p), c: n(x.c), f: n(x.f), fi: n(x.fi), t: Date.now() });
+    d.foods.push({ id: uid(), name: x.name, serving: x.serving, kcal: n(x.kcal), p: n(x.p), c: n(x.c), f: n(x.f), fi: n(x.fi), t: logStamp() });
     if (x.src) S.usuals.forEach(function (u) { if (u.id === x.src) u.uses = (u.uses || 0) + 1; });
   });
-  var count = c.length; UI.cart = []; save(); toast('Added ' + count + ' item' + (count === 1 ? '' : 's')); go('nutrition');
+  var count = c.length; UI.cart = []; UI.logTime = null; save(); toast('Added ' + count + ' item' + (count === 1 ? '' : 's')); go('nutrition');
 };
 A.scan = function () { openScanner(); };
 A.closeScanner = function () { closeScanner(); };
@@ -1213,6 +1315,12 @@ A.setDone = function (k) {
   if (s.done && (!s.r || !s.w)) { var prev = S.active.ex[+p[0]].sets[+p[1] - 1]; if (prev) { if (!s.w) s.w = prev.w; if (!s.r) s.r = prev.r; } }
   save(); rerender();
 };
+A.allSets = function (ei) { // v0.3-32
+  var e = S.active.ex[+ei], on = e.sets.length && e.sets.every(function (s) { return s.done; });
+  e.sets.forEach(function (s, si) { s.done = !on; if (!on && (!s.r || !s.w)) { var p = e.sets[si - 1]; if (p) { if (!s.w) s.w = p.w; if (!s.r) s.r = p.r; } } });
+  save(); rerender();
+};
+A.exRename = function (ei) { UI.exRen = +ei; UI.exRenDraft = null; rerender(); var i = document.querySelector('[data-in="exRenIn"]'); if (i) { i.focus(); i.select(); } };
 A.addSet = function (ei) {
   var e = S.active.ex[+ei], last = e.sets[e.sets.length - 1];
   e.sets.push({ w: last ? last.w : '', r: last ? last.r : '', done: false }); save(); rerender();
@@ -1238,10 +1346,10 @@ function drawModal() {
   el.innerHTML = '<section class="modal" role="alertdialog" aria-modal="true" aria-label="' + esc(m.title) + '"><h2>' + esc(m.title) + '</h2><div class="mbody">' + m.body + '</div><div class="mbtns"><button class="btn light" data-act="modalCancel">' + esc(m.cancel || 'Cancel') + '</button><button class="btn" style="' + (m.danger ? 'background:#C62F35' : '') + '" data-act="modalOk">' + esc(m.ok || 'OK') + '</button></div></section>';
   document.body.appendChild(el);
 }
-A.modalCancel = function () { UI.modal = null; drawModal(); };
+A.modalCancel = function () { var m = UI.modal; UI.modal = null; drawModal(); if (m && m.onCancel) m.onCancel(); };
 A.modalOk = function () { var m = UI.modal; UI.modal = null; drawModal(); if (m && m.onOk) m.onOk(); };
 function confirmTap(key, msg) { if (pending[key] && Date.now() - pending[key] < 4000) { pending[key] = 0; return true; } pending[key] = Date.now(); toast(msg); return false; }
-A.cardioType = function (t) { UI.cardioType = t; if (S.activeCardio) { S.activeCardio.type = t; save(); } rerender(); };
+A.cardioType = function (t) { if (S.activeCardio) { toast('Type is set once a session starts'); return; } UI.cardioType = t; rerender(); }; // v0.3-29
 A.cardioStart = function (noRender) { S.activeCardio = { start: Date.now(), pausedTotal: 0, pausedAt: null, type: UI.cardioType || 'Run' }; save(); if (noRender !== true) rerender(); };
 A.cardioPause = function () { var c = S.activeCardio; if (c.pausedAt) { c.pausedTotal += Date.now() - c.pausedAt; c.pausedAt = null; } else c.pausedAt = Date.now(); save(); rerender(); };
 A.cardioEnd = function () {
@@ -1260,7 +1368,8 @@ A.copyUrl = function () {
   (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { toast('Link copied'); }).catch(function () { prompt('Copy this link', url); });
 };
 A.runShortcut = function () { location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent('Habit Sync'); };
-A.nextPrompt = function () { var e = UI.editing; var i = PROMPTS.indexOf(e.prompt); e.prompt = PROMPTS[(i + 1) % PROMPTS.length]; document.getElementById('prompt').textContent = e.prompt; persistJournal(); };
+A.nextPrompt = function () { var e = UI.editing; var i = PROMPTS.indexOf(e.prompt); e.prompt = PROMPTS[(i + 1) % PROMPTS.length]; e.general = true; persistJournal(); rerender(); };
+A.pickPrompt = function (i) { var e = UI.editing, s = journalSuggestions(e.date)[+i]; if (!s) return; e.prompt = s.q; e.general = false; persistJournal(); rerender(); };
 var recog = null;
 A.dictate = function () {
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition, btn = document.getElementById('micBtn');
@@ -1321,6 +1430,7 @@ A.readSave = function () {
   go(finished.length === 1 ? 'book?id=' + finished[0].id : (fromLog() ? 'log' : 'reading'));
 };
 A.libYear = function (y) { UI.libYear = y; rerender(); };
+A.libStatus = function (s) { UI.libStatus = s; rerender(); };
 A.rate = function (k) { var p = k.split('|'), b = book(p[0]); b.rating = +p[1]; save(); rerender(); };
 A.medLen = function (l) { S.settings.medLen = +l; save(); rerender(); };
 A.medGuide = function () { S.settings.medGuide = !S.settings.medGuide; save(); rerender(); };
@@ -1356,10 +1466,15 @@ A.obNext = function () {
     var pg = planGoals(S.settings.plan, S.settings.weightLbs, S.settings.maint); S.goals.protein = pg.protein; S.goals.kcal = pg.kcal; save();
   }
   if (step >= 4) { S.onboarded = true; UI.ob = 0; save(); go(''); return; }
-  UI.ob = step + 1; render();
+  UI.ob = step + 1; obStep();
 };
+function obStep() {
+  var el = document.querySelector('.obstep');
+  if (!el) { render(); return; }
+  el.classList.add('obout'); setTimeout(function () { UI.obAnim = true; render(); window.scrollTo(0, 0); }, 170);
+}
 A.obPlan = function (k) { UI.obv.plan = k; rerender(); };
-A.obSkip = function () { UI.ob = (UI.ob || 0) + 1; render(); };
+A.obSkip = function () { UI.ob = (UI.ob || 0) + 1; obStep(); };
 A.exportCsv = function () {
   var rows = [['date', 'steps', 'sleep_min', 'kcal', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g', 'strength', 'cardio_min', 'reading_min', 'meditation_min', 'journal_entries', 'drinks', 'goals_closed']];
   Object.keys(S.days).concat(S.journal.map(function (e) { return e.date; })).filter(function (v, i, a) { return a.indexOf(v) === i; }).sort().forEach(function (k) {
@@ -1396,6 +1511,7 @@ A.sample = function () {
 
 /* ---------- inputs ---------- */
 var IN = {};
+IN.logTime = function (el) { UI.logTime = el.value || null; };
 IN.q = function (el) { UI.q = el.value; if (!el.value) { UI.results = null; rerenderKeepFocus(el); } };
 IN.amtQty = function (el) { UI.amount.qty = n(el.value); document.getElementById('amtVals').innerHTML = amtVals(amountCalc()); };
 IN['cf.name'] = function (el) { UI.custom.name = el.value; };
@@ -1420,6 +1536,7 @@ function updateWorkoutStats() {
 }
 IN.newEx = function (el) { UI.newEx = el.value; };
 IN.renameIn = function (el) { UI.renameDraft = el.value; };
+IN.exRenIn = function (el) { UI.exRenDraft = el.value; };
 IN.cardioDist = function (el) { S.activeCardio.dist = el.value; save(); };
 IN.journal = function (el) {
   var e = UI.editing; e.text = el.value; persistJournal();
@@ -1431,8 +1548,14 @@ IN.bookNotes = function (el) { var b = book(el.getAttribute('data-k')); b.notes 
 IN.medVol = function (el) { S.settings.medVol = n(el.value); save(); if (audio.gain) audio.gain.gain.value = S.settings.medVol * 0.9; };
 IN.usdaKey = function (el) { S.settings.usdaKey = el.value.trim(); save(); };
 IN.goal = function (el) { UI.goalsDraft[el.getAttribute('data-k')] = el.value; };
-IN.setWeight = function (el) { S.settings.weightLbs = n(el.value) || S.settings.weightLbs; save(); };
-IN.setMaint = function (el) { S.settings.maint = n(el.value) || S.settings.maint; save(); };
+IN.setWeight = function (el) { if (!n(el.value)) return; S.settings.weightLbs = n(el.value); save(); goalsAuto('protein'); }; // v0.3-22
+IN.setMaint = function (el) { if (!n(el.value)) return; S.settings.maint = n(el.value); save(); goalsAuto('kcal'); };
+function goalsAuto(which) { // v0.3-22: weight resets protein, maintenance resets calories, using the picked plan
+  var pg = planGoals(UI.goalsPlan || S.settings.plan, S.settings.weightLbs, S.settings.maint);
+  if (!UI.goalsDraft) return; UI.goalsDraft[which] = String(pg[which]);
+  var a = document.activeElement, id = a && a.id, pos = a && a.selectionStart; rerender();
+  var el = id && document.getElementById(id); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) {} }
+}
 IN['ob.weight'] = function (el) { UI.obv.weight = el.value; refreshOb(); };
 IN['ob.maint'] = function (el) { UI.obv.maint = el.value; refreshOb(); };
 function refreshOb() { var o = UI.obv, el = document.getElementById('obGoals'), pg = planGoals(o.plan || 'recomp', n(o.weight), n(o.maint)); if (el) el.innerHTML = obGoals(pg.protein, pg.kcal, o.plan); }
@@ -1465,6 +1588,12 @@ F.rename = function () {
   if (UI.renameDraft != null) { if (v && v !== DEFAULT_LIFTS[k].title) S.liftNames[k] = v; else delete S.liftNames[k]; }
   UI.renaming = false; UI.renameDraft = null; save(); rerender();
 };
+F.exRename = function () { // v0.3-31: the new name carries into future sessions
+  var ei = UI.exRen, e = S.active && S.active.ex[ei]; UI.exRen = null;
+  var v = (UI.exRenDraft != null ? UI.exRenDraft : '').trim(); UI.exRenDraft = null;
+  if (e && v && v !== e.name) { var last = S.lastLift[S.active.kind]; if (last) last.forEach(function (x) { if (x.name === e.name) x.name = v; }); e.name = v; }
+  save(); rerender();
+};
 F.newBook = function (form) {
   var b = { id: uid(), title: form.title.value.trim(), author: form.author.value.trim(), pages: n(form.pages.value) || null, page: 0, startedAt: Date.now() };
   if (!b.title) return; S.books.push(b); S.currentBooks.push(b.id); UI.addingBook = false; save(); rerender();
@@ -1489,6 +1618,41 @@ function bindSwipes() {
   });
 }
 
+/* v0.3-04/14/21: swipe-left rows */
+var SWDEL = {
+  usual: function (id) { var u = S.usuals.filter(function (x) { return x.id === id; })[0]; S.usuals = S.usuals.filter(function (x) { return x.id !== id; }); UI.cart = cart().filter(function (x) { return x.src !== id; }); save(); rerender(); if (u) toast('Removed ' + u.name + ' from Your usuals'); return true; },
+  journal: function (id, done) {
+    var e = S.journal.filter(function (x) { return x.id === id; })[0]; if (!e) return true; var dt = parseKey(e.date);
+    openModal({ title: 'Delete this entry?', body: 'Your ' + DOWL[dt.getDay()] + ', ' + MON[dt.getMonth()] + ' ' + dt.getDate() + ' entry will be erased. It can\'t be undone.', cancel: 'Keep it', ok: 'Delete', danger: true, onOk: function () { S.journal = S.journal.filter(function (x) { return x.id !== id; }); save(); rerender(); toast('Entry deleted'); }, onCancel: done });
+  },
+  readsess: function (k, done) {
+    var p = k.split('|'), d = peek(p[0]), r = d && d.reading[+p[1]]; if (!r) return true; var b = book(r.book), dt = parseKey(p[0]);
+    openModal({ title: 'Delete this session?', body: Math.round(n(r.min)) + ' min of ' + esc(b ? b.title : 'reading') + ' on ' + DOWL[dt.getDay()] + ' comes off this week. Your page stays the same. It can\'t be undone.', cancel: 'Keep it', ok: 'Delete', danger: true, onOk: function () { d.reading.splice(+p[1], 1); save(); rerender(); toast('Session deleted'); }, onCancel: done });
+  }
+};
+function bindRowSwipes() {
+  document.querySelectorAll('[data-swdel]').forEach(function (row) {
+    var inner = row.querySelector('.swin'), x0 = null, y0 = 0, dx = 0, mode = null;
+    var reset = function () { inner.style.transition = 'transform .2s'; inner.style.transform = ''; row.classList.remove('armed'); setTimeout(function () { row.classList.remove('sw'); }, 200); };
+    row.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; mode = null; inner.style.transition = 'none'; }, { passive: true });
+    row.addEventListener('touchmove', function (e) {
+      if (x0 == null) return; var x = e.touches[0].clientX - x0, y = e.touches[0].clientY - y0;
+      if (!mode) { if (Math.abs(x) < 8 && Math.abs(y) < 8) return; mode = Math.abs(x) > Math.abs(y) ? 'x' : 'y'; }
+      if (mode !== 'x') return; e.preventDefault(); row.classList.add('sw');
+      dx = Math.min(0, x); inner.style.transform = 'translateX(' + Math.max(dx, -row.offsetWidth) + 'px)'; row.classList.toggle('armed', dx < -90);
+    }, { passive: false });
+    row.addEventListener('touchend', function () {
+      if (x0 == null) return; x0 = null; if (mode !== 'x') return;
+      if (dx < -90) {
+        var p = row.getAttribute('data-swdel'), i = p.indexOf('|'), kind = p.slice(0, i), key = p.slice(i + 1);
+        inner.style.transition = 'transform .18s'; inner.style.transform = 'translateX(-100%)';
+        setTimeout(function () { var r = SWDEL[kind](key, reset); if (r) reset(); }, 160);
+      } else reset();
+    });
+    row.addEventListener('click', function (e) { if (mode === 'x') { e.preventDefault(); e.stopPropagation(); mode = null; } }, true);
+  });
+}
+
 /* ---------- event delegation ---------- */
 document.addEventListener('click', function (e) {
   var el = e.target.closest('[data-act]');
@@ -1497,15 +1661,104 @@ document.addEventListener('click', function (e) {
   if ((act === 'closeSheet' || act === 'closeAmount' || act === 'closeScanner') && e.target.closest('[data-stop]') && el.hasAttribute('class') && el.classList.contains('sheet-back')) return;
   if (A[act]) { e.preventDefault(); A[act](el.getAttribute('data-k'), el); }
 });
-/* v0.2-21/22: swipe the Trends calendar for other weeks or months */
+/* v0.3-08/27/34: live, finger-following swipe on the Trends, Exercise and Vice calendars */
 (function () {
-  var sx = null, sy = 0;
-  document.addEventListener('touchstart', function (e) { var c = e.target.closest && e.target.closest('[data-trswipe]'); if (!c) { sx = null; return; } sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
-  document.addEventListener('touchend', function (e) {
-    if (sx == null) return; var t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy; sx = null;
-    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-    if (dx > 0) A.trPrev(); else A.trNext();
+  var c = null, slide = null, sx = 0, sy = 0, dx = 0, mode = null;
+  document.addEventListener('touchstart', function (e) {
+    c = e.target.closest && e.target.closest('[data-calswipe]'); mode = null; dx = 0;
+    if (!c || e.target.closest('button')) { c = null; return; }
+    slide = c.querySelector('.calslide'); sx = e.touches[0].clientX; sy = e.touches[0].clientY;
   }, { passive: true });
+  document.addEventListener('touchmove', function (e) {
+    if (!c || !slide) return;
+    var x = e.touches[0].clientX - sx, y = e.touches[0].clientY - sy;
+    if (!mode) { if (Math.abs(x) < 8 && Math.abs(y) < 8) return; mode = Math.abs(x) > Math.abs(y) ? 'x' : 'y'; }
+    if (mode !== 'x') return;
+    e.preventDefault();
+    dx = x; if (dx < 0 && c.getAttribute('data-cannext') !== '1') dx = dx / 4; // resist past today
+    slide.style.transition = 'none'; slide.style.transform = 'translateX(' + dx + 'px)'; slide.style.opacity = String(1 - Math.min(Math.abs(dx) / 600, 0.4));
+  }, { passive: false });
+  document.addEventListener('touchend', function () {
+    if (!c || !slide || mode !== 'x') { c = null; return; }
+    var which = c.getAttribute('data-calswipe'), canNext = c.getAttribute('data-cannext') === '1', w = c.offsetWidth, el = slide;
+    var go_ = dx > 60 ? 'prev' : (dx < -60 && canNext) ? 'next' : null;
+    el.style.transition = 'transform .18s ease-out, opacity .18s';
+    if (!go_) { el.style.transform = ''; el.style.opacity = ''; c = null; return; }
+    el.style.transform = 'translateX(' + (go_ === 'prev' ? w : -w) + 'px)'; el.style.opacity = '0';
+    c = null;
+    setTimeout(function () {
+      if (which === 'tr') { if (go_ === 'prev') A.trPrev(); else A.trNext(); }
+      else { if (go_ === 'prev') A.calPrev(which); else A.calNext(which); }
+      var ns = document.querySelector('[data-calswipe="' + which + '"] .calslide'); if (!ns) return;
+      ns.style.transition = 'none'; ns.style.transform = 'translateX(' + (go_ === 'prev' ? -w * 0.5 : w * 0.5) + 'px)'; ns.style.opacity = '0';
+      void ns.offsetWidth; ns.style.transition = 'transform .2s ease-out, opacity .2s'; ns.style.transform = ''; ns.style.opacity = '';
+    }, 170);
+  }, { passive: true });
+})();
+
+/* v0.3-06: drag a sheet down to close it; it follows the finger */
+(function () {
+  var sh = null, sy = 0, dy = 0, dragging = false, t0 = 0;
+  document.addEventListener('touchstart', function (e) {
+    var s = e.target.closest && e.target.closest('.sheet'); sh = null; dragging = false; dy = 0;
+    if (!s || e.target.closest('input,textarea,select,[data-swdel]')) return;
+    var top = s.getBoundingClientRect().top, y = e.touches[0].clientY;
+    if (s.scrollTop > 0 && y - top > 64) return; // let a scrolled sheet scroll; the grab area always drags
+    sh = s; sy = y; t0 = Date.now();
+  }, { passive: true });
+  document.addEventListener('touchmove', function (e) {
+    if (!sh) return;
+    var d = e.touches[0].clientY - sy;
+    if (!dragging) { if (d < 6) { if (d < -6) sh = null; return; } if (sh.scrollTop > 0 && sy - sh.getBoundingClientRect().top > 64) { sh = null; return; } dragging = true; }
+    e.preventDefault(); dy = Math.max(0, d);
+    sh.style.animation = 'none'; sh.style.transition = 'none'; sh.style.transform = 'translateY(' + dy + 'px)';
+    var back = sh.parentNode; if (back) back.style.background = 'rgba(17,17,19,' + (0.45 * Math.max(0, 1 - dy / sh.offsetHeight)).toFixed(3) + ')';
+  }, { passive: false });
+  document.addEventListener('touchend', function () {
+    if (!sh || !dragging) { sh = null; return; }
+    var s = sh, back = s.parentNode, fast = dy / Math.max(1, Date.now() - t0) > 0.6; sh = null; dragging = false;
+    s.style.transition = 'transform .2s ease-out';
+    if (dy > Math.min(140, s.offsetHeight * 0.3) || (fast && dy > 40)) {
+      s.style.transform = 'translateY(100%)'; if (back) { back.style.transition = 'background .2s'; back.style.background = 'rgba(17,17,19,0)'; }
+      setTimeout(function () {
+        if (back && back.id === 'amount') { A.closeAmount(); return; }
+        if (back && back.id === 'scanner') { A.closeScanner(); return; }
+        UI.sheetClosed = true; go(sheetDest());
+      }, 190);
+    } else { s.style.transform = ''; if (back) back.style.background = ''; }
+  }, { passive: true });
+})();
+
+/* v0.3-33: press and hold an exercise, then drag to reorder */
+(function () {
+  var card = null, timer = null, sy = 0, base = 0, on = false;
+  function cancel() { clearTimeout(timer); timer = null; }
+  document.addEventListener('touchstart', function (e) {
+    var c = e.target.closest && e.target.closest('.excard'); cancel(); on = false; card = null;
+    if (!c || e.target.closest('input,button,form,[data-swipe]')) return;
+    card = c; sy = e.touches[0].clientY;
+    timer = setTimeout(function () { on = true; base = card.offsetTop; card.classList.add('lifted'); if (navigator.vibrate) navigator.vibrate(15); }, 420);
+  }, { passive: true });
+  document.addEventListener('touchmove', function (e) {
+    if (!card) return;
+    var y = e.touches[0].clientY;
+    if (!on) { if (Math.abs(y - sy) > 8) { cancel(); card = null; } return; }
+    e.preventDefault();
+    var prev = card.previousElementSibling, next = card.nextElementSibling;
+    if (prev && prev.classList.contains('excard') && y < prev.getBoundingClientRect().top + prev.offsetHeight / 2) card.parentNode.insertBefore(card, prev);
+    else if (next && next.classList.contains('excard') && y > next.getBoundingClientRect().top + next.offsetHeight / 2) card.parentNode.insertBefore(next, card);
+    var shift = card.offsetTop - base; base = card.offsetTop; sy += shift;
+    card.style.transform = 'translateY(' + (y - sy) + 'px)';
+  }, { passive: false });
+  document.addEventListener('touchend', function () {
+    cancel(); if (!card) return;
+    var c = card; card = null; if (!on) return; on = false;
+    c.classList.remove('lifted'); c.style.transform = '';
+    var order = Array.prototype.map.call(document.querySelectorAll('.excard'), function (x) { return +x.getAttribute('data-ei'); });
+    if (S.active && order.some(function (v, i) { return v !== i; })) { var ex = S.active.ex; S.active.ex = order.map(function (i) { return ex[i]; }); save(); }
+    rerender();
+  }, { passive: true });
+  document.addEventListener('contextmenu', function (e) { if (e.target.closest && e.target.closest('.excard')) e.preventDefault(); });
 })();
 document.addEventListener('input', function (e) { var k = e.target.getAttribute && e.target.getAttribute('data-in'); if (k && IN[k] && e.target.type !== 'file') IN[k](e.target); });
 document.addEventListener('change', function (e) { var k = e.target.getAttribute && e.target.getAttribute('data-in'); if (k && IN[k] && e.target.type === 'file') IN[k](e.target); });
