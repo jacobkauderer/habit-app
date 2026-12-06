@@ -19,8 +19,17 @@ var DEFAULT_LIFTS = {
 };
 var PROMPTS = ['What went well today?', 'What drained your energy today?', 'What is one thing you want to do differently tomorrow?', 'What are you grateful for right now?', 'What is on your mind right now?', 'What did you learn today?'];
 var KEY = 'habits.v1';
-var APP_VERSION = '0.3'; // bump on each release; a new version wipes saved data on first launch (v0.2-26, v0.3-35)
-var CHANGES_URL = 'https://claude.ai/artifact/MLYY29EMGrRfqzvdjXZyHj';
+var APP_VERSION = '0.4'; // bump on each release; a new version wipes saved data on first launch (v0.2-26, v0.3-35, v0.4-25)
+var CHANGES_URL = 'https://claude.ai/artifact/9fioc5Cg2jxLoMbCHEhVZu';
+var WATER = '#38B2E3', WATER_D = '#0A7FB0', WATER_T = '#DDF2FB', OZ_ML = 29.5735; // v0.4-10
+// v0.4-07: vice trackers. Alcohol counts drinks per night; added ones count times (or cigarettes) per day
+var VICE_KINDS = {
+  alcohol: { name: 'Alcohol', unit: 'drinks', one: 'drink', dayWord: 'night', days: 2, max: 3, icon: 'drink' },
+  cigs: { name: 'Cigarettes', unit: 'cigarettes', one: 'cigarette', dayWord: 'day', days: 1, max: 1, icon: 'cigs' },
+  weed: { name: 'Weed', unit: 'times', one: 'time', dayWord: 'day', days: 1, max: 1, icon: 'weed' },
+  custom: { name: 'Your own', unit: 'times', one: 'time', dayWord: 'day', days: 1, max: 1, icon: 'tag' }
+};
+var MAX_VICES = 3;
 var VAC = '#C99A12'; // v0.3-25: vacation gold
 var PLANS = { // v0.2-25: Iraki 2019 (bulk), Barakat 2020 (recomp), Helms 2014 (diet), Morton 2018 (protein)
   bulk: { label: 'Bulk', mult: 1.10, pct: '+10%', gkg: 1.8, what: 'Gain muscle with a small calorie surplus. Expect to gain about 0.25 to 0.5% of body weight a week, mostly muscle if you lift.' },
@@ -56,6 +65,24 @@ var ICON = {
   med: '<path d="M12 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM5 20c1-5 4-7 7-7s6 2 7 7"/>',
   pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
   drink: '<path d="M7 3h10l-1 9a4 4 0 0 1-8 0zM12 16v5M8 21h8"/>',
+  weed: '<path d="M12 21v-7M12 14C10.5 10 10.5 6.5 12 3c1.5 3.5 1.5 7 0 11zM12 14c-3-1.2-6-1.4-9-.6 2.2 2.4 5.4 2.6 9 .6zM12 14c3-1.2 6-1.4 9-.6-2.2 2.4-5.4 2.6-9 .6zM12 14c-2.6-2.4-5.2-4-8-4.6.8 3 3.6 4.6 8 4.6zM12 14c2.6-2.4 5.2-4 8-4.6-.8 3-3.6 4.6-8 4.6z"/>',
+  cigs: '<path d="M2 15h15v3H2zM19 15v3M22 15v3M18.5 12c0-2 2-2 2-4.5M21.5 12c0-1.6-1-2.4-1-4"/>',
+  tag: '<path d="M4 4h9l7 7-9 9-7-7zM8.5 8.5h.01"/>',
+  water: '<path d="M12 3c3 4 6 7.5 6 11a6 6 0 0 1-12 0c0-3.5 3-7 6-11z"/>',
+  pulse: '<path d="M3 12h4l2-6 4 12 2-6h6"/>',
+  shoe: '<path d="M9 3v8l-3 10M15 3v8l3 10"/>',
+  chart: '<path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/>',
+  dumbbell: '<path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/>',
+  bowl: '<path d="M3 11h18a9 9 0 0 1-18 0zM8 7c0-2 2-2 2-4M13 7c0-2 2-2 2-4"/>',
+  leaf: '<path d="M5 19c0-8 6-14 14-14 0 8-6 14-14 14zM5 19l8-8"/>',
+  bed: '<path d="M3 18v-8M3 14h18v4M21 18v-5a3 3 0 0 0-3-3h-7v4"/>',
+  wave: '<path d="M3 12c2 0 2-3 4.5-3S10 12 12 12s2-3 4.5-3S19 12 21 12"/>',
+  sun: '<path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4 12H2M22 12h-2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>',
+  glasses: '<path d="M3 14a3 3 0 1 0 6 0 3 3 0 0 0-6 0zM15 14a3 3 0 1 0 6 0 3 3 0 0 0-6 0zM9 14h6M3 14l2-6M21 14l-2-6"/>',
+  mark: '<path d="M7 3h10v18l-5-4-5 4z"/>',
+  heart: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',
+  bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3z"/>',
+  down: '<path d="M6 9l6 6 6-6"/>',
   chev: '<path d="M9 5l7 7-7 7"/>',
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
@@ -77,8 +104,9 @@ var S;
 function defaults() {
   return {
     v: 1, appVersion: APP_VERSION, onboarded: false,
-    settings: { weightLbs: 165, maint: 2530, plan: 'recomp', units: { weight: 'lbs', dist: 'mi' }, usdaKey: '', medLen: 10, medSound: 'Rain', medVol: 0.5, medGuide: true },
-    goals: { steps: 7000, strength: 3, cardio: 150, kcal: 2350, protein: 150, fiber: 28, sleep: 7, window: 30, med: 10, read: 30, journal: 3, nights: 2, perNight: 3 },
+    settings: { weightLbs: 165, maint: 2530, plan: 'recomp', units: { weight: 'lbs', dist: 'mi', water: 'oz' }, usdaKey: '', medLen: 10, medSound: 'Rain', medVol: 0.5, medGuide: true, sleepSrc: 'manual', ring: 'protein' },
+    goals: { steps: 7000, strength: 3, cardio: 150, kcal: 2350, protein: 150, fiber: 28, water: 100, bottle: 24, sleep: 7, window: 30, med: 10, read: 30, journal: 3 },
+    vices: [{ id: 'alcohol', kind: 'alcohol', name: 'Alcohol', days: 2, max: 3 }], off: {},
     days: {}, usuals: [], journal: [], books: [], currentBooks: [], lastLift: {}, liftPlan: {}, liftNames: {},
     vacation: { on: false, since: null }, vacDays: {},
     active: null, activeCardio: null, activeRead: null, lastSync: null
@@ -100,6 +128,9 @@ function load() {
       if (!S.vacation) S.vacation = { on: false, since: null };
       if (!S.vacDays) S.vacDays = {};
       if (!S.liftNames) S.liftNames = {};
+      S.settings.units = Object.assign(defaults().settings.units, S.settings.units || {});
+      if (!Array.isArray(S.vices) || !S.vices.length) S.vices = [{ id: 'alcohol', kind: 'alcohol', name: 'Alcohol', days: n(S.goals.nights) || 2, max: n(S.goals.perNight) || 3 }];
+      if (!S.off) S.off = {};
       pendingUpgrade = s.appVersion !== APP_VERSION ? (s.appVersion || '0.1') : null;
       markVacation();
       return;
@@ -158,7 +189,7 @@ function habitProgress(key, k) {
   var g = S.goals, d = peek(k);
   switch (key) {
     case 'exercise': return exerciseDone(k) ? 1 : 0; // v0.3-02: any finished lift or cardio; steps don't count
-    case 'nutrition': return totals(k).p / g.protein;
+    case 'nutrition': return nutriProgress(k);
     case 'sleep': return d && d.sleep ? d.sleep.min / (g.sleep * 60) : 0;
     case 'meditation': return medMin(k) / g.med;
     case 'reading': return readMin(k) / g.read;
@@ -167,15 +198,37 @@ function habitProgress(key, k) {
   return 0;
 }
 function exerciseDone(k) { var d = peek(k); return !!(d && d.workouts.some(function (w) { return !w.quick; })); }
-function closedOn(k) { return HABITS.filter(function (h) { return habitProgress(h.key, k) >= 1; }).length; }
+function nutriProgress(k) { // v0.4-19: what closes the nutrition ring
+  var g = S.goals, t = totals(k), mode = S.settings.ring || 'protein', d = peek(k);
+  if (mode === 'plus') return g.kcal ? t.kcal / g.kcal : 0;
+  if (mode === 'minus') { if (!d || !d.foods.length) return 0; return t.kcal <= g.kcal ? 1 : g.kcal / t.kcal; }
+  return g.protein ? t.p / g.protein : 0;
+}
+function ringWord() { return { protein: 'protein', plus: '+calorie', minus: '−calorie' }[S.settings.ring || 'protein']; }
+function isOn(key) { return !(S.off && S.off[key]); } // v0.4-16
+function activeHabits() { return HABITS.filter(function (h) { return isOn(h.key); }); }
+function closedOn(k) { return activeHabits().filter(function (h) { return habitProgress(h.key, k) >= 1; }).length; }
 function hasAnyData(k) { var d = peek(k); return !!(d && (d.foods.length || d.workouts.length || d.reading.length || d.med.length || d.steps != null || d.sleep)) || journalOn(k).length > 0; }
+// v0.4-07: vice trackers
+function viceKind(v) { return VICE_KINDS[v.kind] || VICE_KINDS.custom; }
+function viceIcon(v) { return viceKind(v).icon; }
+function viceOn() { return isOn('vice') ? S.vices : []; }
+function viceCount(k, id) { var d = peek(k); if (!d) return 0; return id === 'alcohol' ? (d.drinks || 0) : ((d.vice && d.vice[id]) || 0); }
+function setViceCount(k, id, v) { var d = day(k); v = Math.max(0, v); if (id === 'alcohol') d.drinks = v; else { if (!d.vice) d.vice = {}; d.vice[id] = v; } }
+function viceWeek(v, ref) { var ks = weekKeys(ref), days = 0, total = 0, vals = ks.map(function (k) { var c = viceCount(k, v.id); if (c > 0) { days++; total += c; } return c; }); return { keys: ks, days: days, total: total, vals: vals }; }
+function viceDayWord(v) { return viceKind(v).dayWord; }
+function viceUnit(v, c) { var K = viceKind(v); return c === 1 ? K.one : K.unit; }
+function waterOz(k) { var d = peek(k); return d ? n(d.water) : 0; } // v0.4-10: stored in oz
+function wUnit() { return S.settings.units.water === 'ml' ? 'ml' : 'oz'; }
+function wShow(oz) { return S.settings.units.water === 'ml' ? Math.round(oz * OZ_ML) : Math.round(oz); }
+function wFmt(oz) { return comma(wShow(oz)) + ' ' + wUnit(); }
 function streak() {
-  var c = 0, d = new Date(), guard = 0;
-  if (closedOn(keyOf(d)) < 6) d = addDays(d, -1);
+  var c = 0, d = new Date(), guard = 0, all = activeHabits().length;
+  if (closedOn(keyOf(d)) < all) d = addDays(d, -1);
   while (guard++ < 3650) { // vacation days neither count nor break the streak (v0.2-24)
     var k = keyOf(d);
-    if (isVac(k) && closedOn(k) < 6) { d = addDays(d, -1); continue; }
-    if (closedOn(k) !== 6) break;
+    if (isVac(k) && closedOn(k) < all) { d = addDays(d, -1); continue; }
+    if (closedOn(k) !== all) break;
     c++; d = addDays(d, -1);
   }
   return c;
@@ -270,39 +323,40 @@ var UI = {}; // transient UI state
 V.today = function () {
   var tk = todayKey(), now = new Date(), g = S.goals, d = peek(tk) || {};
   var t = totals(tk), done = closedOn(tk), w = weekStats();
-  var R = 66, CR = 2 * Math.PI * R, seg = CR / 6, gap = 14;
-  var segs = HABITS.map(function (h, i) {
+  var AH = activeHabits(), NH = AH.length; // v0.4-16: only habits that are on
+  var R = 66, CR = 2 * Math.PI * R, seg = CR / NH, gap = NH > 1 ? 14 : 0;
+  var segs = AH.map(function (h, i) {
     var p = habitProgress(h.key, tk);
-    return '<circle cx="80" cy="80" r="66" fill="none" stroke="' + COLORS[h.key] + '" stroke-opacity="' + (p >= 1 ? 1 : 0.18) + '" stroke-width="16" stroke-linecap="round" stroke-dasharray="' + (seg - gap).toFixed(2) + ' ' + (CR - seg + gap).toFixed(2) + '" stroke-dashoffset="' + (-(i * seg) - gap / 2).toFixed(2) + '"/>';
+    return '<circle cx="80" cy="80" r="66" fill="none" stroke="' + COLORS[h.key] + '" stroke-opacity="' + (p >= 1 ? 1 : 0.18) + '" stroke-width="16" stroke-linecap="round" stroke-dasharray="' + Math.max(0.1, seg - gap).toFixed(2) + ' ' + (CR - seg + gap).toFixed(2) + '" stroke-dashoffset="' + (-(i * seg) - gap / 2).toFixed(2) + '"/>';
   }).join('');
-  var open = HABITS.filter(function (h) { return habitProgress(h.key, tk) < 1; }).map(function (h) {
-    return { exercise: 'exercise', nutrition: 'protein', sleep: 'sleep', meditation: 'meditation', reading: 'reading', journal: 'journal' }[h.key];
+  var open = AH.filter(function (h) { return habitProgress(h.key, tk) < 1; }).map(function (h) {
+    return { exercise: 'exercise', nutrition: S.settings.ring === 'protein' || !S.settings.ring ? 'protein' : 'calories', sleep: 'sleep', meditation: 'meditation', reading: 'reading', journal: 'journal' }[h.key];
   });
   var nl = nextLift(), liftDue = !w.kinds[nl];
-  var summary = open.length === 0 ? 'Every goal is closed. Nice work.' : (open.length === 6 ? 'Nothing closed yet today.' : cap(listJoin(open)) + ' still open.');
-  if (liftDue && w.strength < 7) summary += ' ' + liftName(nl) + ' is due.';
+  var summary = open.length === 0 ? 'Every goal is closed. Nice work.' : (open.length === NH && NH > 1 ? 'Nothing closed yet today.' : cap(listJoin(open)) + ' still open.');
+  if (liftDue && w.strength < 7 && isOn('exercise')) summary += ' ' + liftName(nl) + ' is due.';
   var st = streak();
   var exTile = { k: 'exercise', value: exerciseDone(tk) ? 'Done' : 'Not yet', sub: d.steps != null ? comma(d.steps) + ' steps' : 'steps not synced' };
   if (S.active) exTile = { k: 'exercise', live: 'workout', href: '#workout/' + S.active.kind, value: fmtClock((Date.now() - S.active.start) / 1000), sub: liftShort(S.active.kind) + ' · live' };
   else if (S.activeCardio) exTile = { k: 'exercise', live: 'cardio', href: '#cardio', value: fmtClock(cardioElapsed(S.activeCardio)), sub: (S.activeCardio.type || 'Cardio') + ' · live' };
   var tiles = [
     exTile,
-    { k: 'nutrition', value: Math.round(t.p) + ' g', sub: 'of ' + g.protein + ' g protein' },
-    { k: 'sleep', value: d.sleep ? fmtDur(d.sleep.min) : '—', sub: d.sleep ? 'from Whoop' : 'not synced yet' },
+    S.settings.ring === 'plus' ? { k: 'nutrition', value: comma(t.kcal), sub: 'of ' + comma(g.kcal) + ' kcal' } :
+      S.settings.ring === 'minus' ? { k: 'nutrition', value: comma(t.kcal), sub: t.kcal > g.kcal ? 'over ' + comma(g.kcal) + ' kcal' : '≤ ' + comma(g.kcal) + ' kcal' } :
+      { k: 'nutrition', value: Math.round(t.p) + ' g', sub: 'of ' + g.protein + ' g protein' },
+    { k: 'sleep', value: d.sleep ? fmtDur(d.sleep.min) : '—', sub: d.sleep ? (d.sleep.manual ? 'entered today' : 'from Apple Health') : (S.settings.sleepSrc === 'health' ? 'not synced yet' : 'tap to enter') },
     { k: 'meditation', value: medMin(tk) + ' min', sub: medMin(tk) >= g.med ? 'goal met' : 'of ' + g.med + ' min' },
     { k: 'reading', value: Math.round(readMin(tk)) + ' min', sub: readMin(tk) >= g.read ? 'goal met' : 'of ' + g.read + ' min' },
     { k: 'journal', value: journalOn(tk).length ? 'Done' : 'Not yet', sub: w.journal + ' of ' + g.journal + ' this week' }
-  ];
-  var drinksWeek = weekKeys().map(function (k) { var x = peek(k); return x && x.drinks > 0 ? x.drinks : 0; });
-  var left = Math.max(0, g.nights - w.nights);
+  ].filter(function (x) { return isOn(x.k); });
   var html = '<div class="screen has-nav">' +
     '<header class="big-hdr"><div style="display:flex;flex-direction:column;gap:2px"><span class="date">' + DOWL[now.getDay()] + ', ' + MON[now.getMonth()] + ' ' + now.getDate() + '</span><h1>Today</h1></div>' +
     '<a href="#settings" class="round" aria-label="Settings">' + ic('gear', '#111113', 21, 2) + '</a></header>' +
     (S.vacation && S.vacation.on ? '<a href="#settings" class="banner" style="background:#FFF8E6;color:#6B4A00;box-shadow:inset 0 0 0 1.5px ' + VAC + '">Vacation mode is on. These days won\'t count against you. <span class="link" style="color:#6B4A00">Turn it off in Settings</span></a>' : '') +
-    (!S.lastSync ? '<a href="#health" class="banner">Sleep and steps aren\'t syncing yet. <span class="link">Set up the Apple Health shortcut</span></a>' : '') +
+    (!S.lastSync && S.settings.sleepSrc === 'health' ? '<a href="#health" class="banner">Sleep and steps aren\'t syncing yet. <span class="link">Set up the Apple Health shortcut</span></a>' : '') +
     '<section class="card" style="display:flex;align-items:center;gap:20px;padding:18px 20px">' +
-    '<div style="position:relative;width:124px;height:124px;flex-shrink:0"><svg width="124" height="124" viewBox="0 0 160 160" role="img" aria-label="' + done + ' of 6 daily goals done"><g transform="rotate(-90 80 80)">' + segs + '</g></svg>' +
-    '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center"><span style="font-size:30px;font-weight:800;letter-spacing:-.02em;line-height:1">' + done + '<span style="font-size:18px;color:#8A8A92;font-weight:700">/6</span></span></div></div>' +
+    '<div style="position:relative;width:124px;height:124px;flex-shrink:0"><svg width="124" height="124" viewBox="0 0 160 160" role="img" aria-label="' + done + ' of ' + NH + ' daily goals done"><g transform="rotate(-90 80 80)">' + segs + '</g></svg>' +
+    '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center"><span style="font-size:30px;font-weight:800;letter-spacing:-.02em;line-height:1">' + done + '<span style="font-size:18px;color:#8A8A92;font-weight:700">/' + NH + '</span></span></div></div>' +
     '<div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:20px;font-weight:700;letter-spacing:-.01em">' + done + ' goal' + (done === 1 ? '' : 's') + ' closed</span><span style="font-size:14px;color:#5F5F66;line-height:1.4">' + summary + '</span>' +
     (st > 0 ? '<span style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600">' + ic('flame', '#F2622E', 14, 2.4) + st + '-day streak</span>' : '') + '</div></section>' +
     '<div class="grid2">' + tiles.map(function (x) {
@@ -310,12 +364,19 @@ V.today = function () {
       return '<a href="' + (x.href || '#' + h.route) + '" class="tile htile' + (x.live ? ' live' : '') + '">' + ring(46, 18, 6, COLORS[x.k], p, 0.16, p >= 1 ? '<path d="M16.5 23.5l4.5 4.5 8.5-8.5" fill="none" stroke="' + COLORS[x.k] + '" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>' : '') +
         '<div class="htxt"><span class="lbl"><span class="dot" style="width:7px;height:7px;background:' + COLORS[x.k] + '"></span>' + h.label + '</span><span class="num"' + (x.live ? ' data-tick="' + x.live + '"' : '') + '>' + x.value + '</span><span class="small ' + (x.live ? 'livesub' : 'muted') + '">' + esc(x.sub) + '</span></div></a>';
     }).join('') +
-    '<a href="#vice" class="tile" style="grid-column:span 2;height:96px;display:flex;align-items:center;gap:14px">' +
-    ring(56, 22, 7, COLORS.vice, g.nights ? w.nights / g.nights : 0, 0.16, '<text x="28" y="33" text-anchor="middle" font-family="Inter,sans-serif" font-size="14" font-weight="800" fill="#111113">' + w.nights + '/' + g.nights + '</text>') +
-    '<div style="flex:1;display:flex;flex-direction:column;gap:8px"><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="lbl"><span class="dot" style="background:#E5484D"></span>Vice · alcohol</span><span class="small muted">' + (w.nights > g.nights ? 'Over by ' + (w.nights - g.nights) : left + ' night' + (left === 1 ? '' : 's') + ' left this week') + '</span></div>' +
-    weekDots(drinksWeek.map(function (x) { return x > 0; }), '#E5484D', drinksWeek.map(function (x) { return x ? String(x) : ''; })) + '</div></a></div></div>' + nav('today');
+    viceTile() + '</div></div>' + nav('today');
   return html;
 };
+function viceTile() { // v0.4-08: one row per vice
+  var vs = viceOn(); if (!vs.length) return '';
+  return '<a href="#vice" class="tile" style="grid-column:span 2;display:flex;flex-direction:column;gap:12px;padding:14px 16px">' + vs.map(function (v, i) {
+    var w = viceWeek(v), left = Math.max(0, v.days - w.days), dw = viceDayWord(v);
+    return (i ? '<div style="height:1px;background:#EEEEF1"></div>' : '') + '<div style="display:flex;align-items:center;gap:14px">' +
+      ring(56, 22, 7, COLORS.vice, v.days ? w.days / v.days : (w.days ? 1 : 0), 0.16, '<text x="28" y="33" text-anchor="middle" font-family="Inter,sans-serif" font-size="14" font-weight="800" fill="#111113">' + w.days + '/' + v.days + '</text>') +
+      '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:8px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span class="lbl"><span class="dot" style="background:#E5484D"></span>Vice · ' + esc(v.name.toLowerCase()) + '</span><span class="small muted" style="white-space:nowrap">' + (w.days > v.days ? 'Over by ' + (w.days - v.days) : left + ' ' + dw + (left === 1 ? '' : 's') + ' left this week') + '</span></div>' +
+      weekDots(w.vals.map(function (x) { return x > 0; }), '#E5484D', w.vals.map(function (x) { return x ? String(x) : ''; })) + '</div></div>';
+  }).join('') + '</a>';
+}
 function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 function listJoin(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
 
@@ -336,25 +397,32 @@ function logBody() {
     { k: 'read', href: '#reading-session?from=log', label: 'Read', icon: 'book', dark: '#1F63B8', tint: '#DCE9FB', sub: goalMetToday('read') ? 'Goal met' : rm + ' / ' + S.goals.read + ' min' },
     { k: 'med', href: '#meditate?from=log', label: 'Meditate', icon: 'med', dark: '#0B7D72', tint: '#D5F1EE', sub: goalMetToday('med') ? 'Goal met' : mm + ' / ' + S.goals.med + ' min' },
     { k: 'journal', href: '#journal-new?from=log', label: 'Journal', icon: 'pen', dark: '#6233D6', tint: '#EBE3FD', sub: goalMetToday('journal') ? 'Done today' : 'New entry' }
-  ];
-  var drinks = d.drinks || 0, dOn = drinks > 0;
+  ].filter(function (x) { return isOn({ read: 'reading', med: 'meditation', journal: 'journal' }[x.k]); });
+  var wOz = waterOz(tk), wOn = wOz > 0, bottle = n(S.goals.bottle) || 24;
+  // v0.4-11: water counter, one bottle per tap, styled like the drink counter
+  var waterBtn = '<div class="qbtn drinkbtn' + (wOn ? ' on' : '') + '" style="height:100px;background:' + (wOn ? WATER_D : '#fff') + ';color:' + (wOn ? '#fff' : '#111113') + '"><button data-act="waterAdd" aria-label="Add a bottle of water. ' + wFmt(wOz) + ' today."><span class="ic" style="background:' + (wOn ? 'rgba(255,255,255,.22)' : WATER_T) + '">' + ic('water', wOn ? '#fff' : WATER_D) + '</span>Water' + (wOn ? '' : '<span class="sub">+' + wFmt(bottle) + '</span>') + '</button>' +
+    (wOn ? '<div class="drinkrow"><button data-act="waterSub" aria-label="Remove one bottle">' + ic('minus', '#fff', 14, 3) + '</button><span style="font-size:12px">' + wShow(wOz) + '</span></div>' : '') + '</div>';
+  // v0.4-20: one counter per vice
+  var viceBtns = viceOn().map(function (v) {
+    var c = viceCount(tk, v.id), on = c > 0, label = v.kind === 'alcohol' ? 'Drink' : v.kind === 'cigs' ? 'Cigarette' : v.name;
+    return '<div class="qbtn drinkbtn' + (on ? ' on' : '') + '" style="height:104px;background:' + (on ? '#B3262C' : '#fff') + ';color:' + (on ? '#fff' : '#111113') + '"><button data-act="viceAdd" data-k="' + v.id + '" aria-label="Add one ' + esc(viceKind(v).one) + ' of ' + esc(v.name) + '. ' + c + ' logged today."><span class="ic" style="background:' + (on ? 'rgba(255,255,255,.22)' : '#FBE1E2') + '">' + ic(viceIcon(v), on ? '#fff' : '#B3262C') + '</span><span class="qlabel">' + esc(label) + '</span>' + (on ? '' : '<span class="sub">+1 ' + (v.kind === 'alcohol' ? 'tonight' : 'today') + '</span>') + '</button>' +
+      (on ? '<div class="drinkrow"><button data-act="viceSub" data-k="' + v.id + '" aria-label="Remove one">' + ic('minus', '#fff', 14, 3) + '</button><span>' + c + '</span></div>' : '') + '</div>';
+  }).join('');
   return '<div class="grab"></div><div style="display:flex;justify-content:space-between;align-items:center"><h1 style="margin:0;font-size:24px;font-weight:800;letter-spacing:-.02em">Log</h1><button class="round" data-act="closeSheet" aria-label="Close">' + ic('close', '#111113', 18, 2.6) + '</button></div>' +
-    '<div style="display:flex;flex-direction:column;gap:8px"><h2 class="sec-label" style="margin:0 4px">Food</h2><div class="grid3">' + food.map(function (f) {
-      return '<a href="' + f[2] + '" class="qbtn" style="height:84px"><span class="ic" style="background:#DDF2E3">' + ic(f[1], '#146B36') + '</span>' + f[0] + '</a>';
-    }).join('') + '</div></div>' +
-    '<div style="display:flex;flex-direction:column;gap:8px"><h2 class="sec-label" style="margin:0 4px">Workout</h2><div class="grid4">' + wk.map(function (k) {
+    (isOn('nutrition') ? '<div style="display:flex;flex-direction:column;gap:8px"><h2 class="sec-label" style="margin:0 4px">Nutrition</h2><div class="grid4">' + food.map(function (f) {
+      return '<a href="' + f[2] + '" class="qbtn" style="height:100px;text-align:center;padding:0 4px"><span class="ic" style="background:#DDF2E3">' + ic(f[1], '#146B36') + '</span><span class="qlabel">' + f[0] + '</span></a>';
+    }).join('') + waterBtn + '</div></div>' : '') +
+    (isOn('exercise') ? '<div style="display:flex;flex-direction:column;gap:8px"><h2 class="sec-label" style="margin:0 4px">Workout</h2><div class="grid4">' + wk.map(function (k) {
       var on = goalMetToday(k), next = k === nl && !on, live = (S.active && S.active.kind === k) || (k === 'cardio' && S.activeCardio);
       var label = k === 'cardio' ? 'Cardio' : liftShort(k);
       return '<a href="#preview/' + k + '?from=log" class="qbtn' + (on ? ' on' : '') + '" aria-label="' + esc(label) + (on ? ', done today' : '') + (live ? ', in progress' : '') + '. Opens a preview." style="height:84px;padding:0 4px;text-align:center;background:' + (on ? '#C2480F' : '#fff') + ';color:' + (on ? '#fff' : '#111113') + ';border:' + (next || live ? '2px solid #F2622E' : 'none') + '"><span class="ic" style="background:' + (on ? 'rgba(255,255,255,.22)' : '#FDE3D8') + '">' + ic(k, on ? '#fff' : '#B5400F') + '</span><span class="qlabel">' + esc(label) + '</span></a>';
-    }).join('') + '</div></div>' +
-    '<div style="display:flex;flex-direction:column;gap:8px"><h2 class="sec-label" style="margin:0 4px">Habits</h2><div class="grid4">' + q.map(function (x) {
+    }).join('') + '</div></div>' : '') +
+    (q.length || viceBtns ? '<div style="display:flex;flex-direction:column;gap:8px"><h2 class="sec-label" style="margin:0 4px">Habits</h2><div class="grid4">' + q.map(function (x) {
       var on = goalMetToday(x.k);
       return '<a href="' + x.href + '" class="qbtn' + (on ? ' on' : '') + '" style="height:104px;background:' + (on ? x.dark : '#fff') + ';color:' + (on ? '#fff' : '#111113') + '"><span class="ic" style="background:' + (on ? 'rgba(255,255,255,.22)' : x.tint) + '">' + ic(x.icon, on ? '#fff' : x.dark) + '</span>' + x.label + '<span class="sub">' + x.sub + '</span></a>';
     }).join('') +
-    '<div class="qbtn drinkbtn' + (dOn ? ' on' : '') + '" style="height:104px;background:' + (dOn ? '#B3262C' : '#fff') + ';color:' + (dOn ? '#fff' : '#111113') + '"><button data-act="drinkAdd" aria-label="Add a drink. ' + drinks + ' logged tonight."><span class="ic" style="background:' + (dOn ? 'rgba(255,255,255,.22)' : '#FBE1E2') + '">' + ic('drink', dOn ? '#fff' : '#B3262C') + '</span>Drink' + (dOn ? '' : '<span class="sub">+1 tonight</span>') + '</button>' +
-    (dOn ? '<div class="drinkrow"><button data-act="drinkSub" aria-label="Remove one drink">' + ic('minus', '#fff', 14, 3) + '</button><span>' + drinks + '</span></div>' : '') + '</div>' +
-    '</div></div>' +
-    '<p class="note">Each button opens its page, and its back arrow brings you right back here. A button fills in once that goal is met today. Drink adds one per tap. Sleep and steps come in from Apple Health.</p>';
+    viceBtns + '</div></div>' : '') +
+    '<p class="note">Each button opens its page, and its back arrow brings you right back here. A button fills in once that goal is met today. Water adds one bottle per tap, and the vice buttons add one each.</p>';
 }
 V.log = function () { // v0.3-07: opened from Trends keeps Trends behind the sheet
   return (UI.logFrom === 'trends' ? V.trends() : V.today()) + '<div class="sheet-back" data-act="closeSheet"><section class="sheet" data-stop="1" aria-label="Log something">' + logBody() + '</section></div>';
@@ -375,9 +443,9 @@ V.trends = function () { // v0.2-21..23
     var e = parseKey(days[6]);
     label = MON[m.getMonth()] + ' ' + m.getDate() + ' – ' + (e.getMonth() !== m.getMonth() ? MON[e.getMonth()] + ' ' : '') + e.getDate();
   }
-  var shown = HABITS.filter(function (h) { return !hide[h.key]; });
+  var AH = activeHabits(), shown = AH.filter(function (h) { return !hide[h.key]; });
   var sz = range === 'Month' ? 40 : 44, CR = 2 * Math.PI * 15, segL = shown.length ? CR / shown.length : 0, gap = shown.length > 1 ? 3.2 : 0;
-  var counted = days.filter(function (k) { return k <= tk && !isVac(k) && hasAnyData(k); });
+  var counted = days.filter(function (k) { return k <= tk && !isVac(k); }); // v0.4-04: every day so far counts, vacation days don't
   var cells = '';
   for (i = 0; i < lead; i++) cells += '<span></span>';
   days.forEach(function (k) {
@@ -389,27 +457,33 @@ V.trends = function () { // v0.2-21..23
     var tc = today ? '#111113' : fut ? '#E3E3E8' : 'transparent', tw = today ? 2 : fut ? 1.5 : 0;
     cells += '<span class="calday" style="width:' + sz + 'px;height:' + sz + 'px"><svg width="' + sz + '" height="' + sz + '" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="15" fill="none" stroke="' + tc + '" stroke-width="' + tw + '"/>' + (vac ? '<circle cx="20" cy="20" r="19" fill="none" stroke="' + VAC + '" stroke-width="1.6" stroke-dasharray="3 2.6"/>' : '') + '<g transform="rotate(-90 20 20)">' + segs + '</g></svg><span style="font-size:' + (range === 'Month' ? 10 : 11) + 'px;font-weight:' + (today ? 800 : 600) + ';color:' + (fut ? '#8A8A92' : '#111113') + '">' + parseKey(k).getDate() + '</span></span>';
   });
-  var subs = { exercise: 'any workout', nutrition: 'protein goal', sleep: S.goals.sleep + 'h or more', meditation: S.goals.med + ' min days', reading: S.goals.read + ' min days', journal: 'days with an entry' };
+  var subs = { exercise: 'any workout', nutrition: { protein: 'protein goal', plus: 'calorie goal reached', minus: 'under calories' }[S.settings.ring || 'protein'], sleep: S.goals.sleep + 'h or more', meditation: S.goals.med + ' min days', reading: S.goals.read + ' min days', journal: 'days with an entry' };
   var C = 2 * Math.PI * 22, atNow = off >= 0;
-  var rows = HABITS.map(function (h, ix) {
+  var rows = AH.map(function (h, ix) {
     var hit = counted.filter(function (k) { return habitProgress(h.key, k) >= 1; }).length, pct = counted.length ? Math.round(hit / counted.length * 100) : null, on = !hide[h.key];
-    return '<div class="trrow" style="opacity:' + (on ? 1 : 0.55) + ';border-bottom:' + (ix < HABITS.length - 1 ? '1px solid #EEEEF1' : 'none') + '"><a href="#' + h.route + '" class="trlink"><svg width="40" height="40" viewBox="0 0 56 56" aria-hidden="true" style="flex-shrink:0"><circle cx="28" cy="28" r="22" fill="none" stroke="' + COLORS[h.key] + '" stroke-opacity=".16" stroke-width="7"/><circle cx="28" cy="28" r="22" fill="none" stroke="' + COLORS[h.key] + '" stroke-width="7" stroke-linecap="round" stroke-dasharray="' + (C * (pct || 0) / 100).toFixed(1) + ' ' + C.toFixed(1) + '" transform="rotate(-90 28 28)"/></svg><span class="grow" style="display:flex;flex-direction:column;gap:1px"><span style="font-size:15px;font-weight:700">' + h.label + '</span><span class="small muted">' + subs[h.key] + '</span></span><span style="font-size:17px;font-weight:800;font-variant-numeric:tabular-nums">' + (pct == null ? '—' : pct + '%') + '</span></a>' +
+    return '<div class="trrow" style="opacity:' + (on ? 1 : 0.55) + ';border-bottom:' + (ix < AH.length - 1 ? '1px solid #EEEEF1' : 'none') + '"><a href="#' + h.route + '" class="trlink"><svg width="40" height="40" viewBox="0 0 56 56" aria-hidden="true" style="flex-shrink:0"><circle cx="28" cy="28" r="22" fill="none" stroke="' + COLORS[h.key] + '" stroke-opacity=".16" stroke-width="7"/><circle cx="28" cy="28" r="22" fill="none" stroke="' + COLORS[h.key] + '" stroke-width="7" stroke-linecap="round" stroke-dasharray="' + (C * (pct || 0) / 100).toFixed(1) + ' ' + C.toFixed(1) + '" transform="rotate(-90 28 28)"/></svg><span class="grow" style="display:flex;flex-direction:column;gap:1px"><span style="font-size:15px;font-weight:700">' + h.label + '</span><span class="small muted">' + subs[h.key] + ' · ' + hit + ' of ' + counted.length + ' day' + (counted.length === 1 ? '' : 's') + '</span></span><span style="font-size:17px;font-weight:800;font-variant-numeric:tabular-nums">' + (pct == null ? '—' : pct + '%') + '</span></a>' +
       '<button class="trdot" role="checkbox" aria-checked="' + on + '" aria-label="' + (on ? 'Hide ' : 'Show ') + h.label + ' in the rings" data-act="trToggle" data-k="' + h.key + '"><span style="background:' + (on ? COLORS[h.key] : '#fff') + ';border:' + (on ? 'none' : '1.5px solid #C9C9D0') + '">' + (on ? ic('check', '#fff', 13, 3.4) : '') + '</span></button></div>';
   }).join('');
-  // Vice tile for the period on screen
-  var past = days.filter(function (k) { return k <= tk; }), nights = 0, drinks = 0, most = 0;
-  past.forEach(function (k) { var x = peek(k), c = x ? (x.drinks || 0) : 0; if (c > 0) { nights++; drinks += c; most = Math.max(most, c); } });
-  var vice, viceNote;
-  if (range === 'Month') {
-    var wk = {}, wkOver = {};
-    past.filter(hasAnyData).forEach(function (k) { var mk = keyOf(monday(parseKey(k))), x = peek(k), c = x ? (x.drinks || 0) : 0; wk[mk] = (wk[mk] || 0) + (c > 0 ? 1 : 0); if (c > S.goals.perNight) wkOver[mk] = true; });
-    var wks = Object.keys(wk), okW = wks.filter(function (w) { return wk[w] <= S.goals.nights && !wkOver[w]; }).length;
-    vice = [[nights, 'drinking nights'], [drinks, 'drinks in all'], [okW + ' of ' + wks.length, 'weeks within limits']];
-    viceNote = wks.length - okW ? 'Over your limits ' + (wks.length - okW) + ' week' + (wks.length - okW === 1 ? '' : 's') + ' this month.' : 'Within your limits every week this month.';
-  } else {
-    vice = [[nights + ' of ' + S.goals.nights, 'nights this week'], [drinks, 'drinks in all'], [most, 'most in a night']];
-    viceNote = nights > S.goals.nights || most > S.goals.perNight ? 'Over your limits this week.' : 'Within your limits' + (off === 0 ? ' so far this week.' : ' that week.');
-  }
+  // v0.4-08: Vice tile for the period on screen, one section per vice
+  var past = days.filter(function (k) { return k <= tk; });
+  var viceSecs = viceOn().map(function (v) {
+    var dw = viceDayWord(v), used = 0, total = 0, most = 0, stats, note;
+    past.forEach(function (k) { var c = viceCount(k, v.id); if (c > 0) { used++; total += c; most = Math.max(most, c); } });
+    if (range === 'Month') {
+      var wk = {}, wkOver = {};
+      past.forEach(function (k) { var mk = keyOf(monday(parseKey(k))), c = viceCount(k, v.id); wk[mk] = (wk[mk] || 0) + (c > 0 ? 1 : 0); if (c > v.max) wkOver[mk] = true; });
+      var wks = Object.keys(wk), okW = wks.filter(function (w) { return wk[w] <= v.days && !wkOver[w]; }).length;
+      stats = [[used, v.kind === 'alcohol' ? 'drinking nights' : 'days used'], [total, viceKind(v).unit + ' in all'], [okW + ' of ' + wks.length, 'weeks within limits']];
+      note = wks.length - okW ? 'Over your limits ' + (wks.length - okW) + ' week' + (wks.length - okW === 1 ? '' : 's') + ' this month.' : 'Within your limits every week this month.';
+    } else {
+      stats = [[used + ' of ' + v.days, dw + 's this week'], [total, viceKind(v).unit + ' in all'], [most, 'most in a ' + dw]];
+      note = used > v.days || most > v.max ? 'Over your limits this week.' : 'Within your limits' + (off === 0 ? ' so far this week.' : ' that week.');
+    }
+    return { v: v, stats: stats, note: note };
+  });
+  var viceHtml = viceSecs.length ? '<a href="#vice" class="card" style="display:flex;flex-direction:column;gap:12px">' + viceSecs.map(function (x, i) {
+    return (i ? '<div style="height:1px;background:#EEEEF1"></div>' : '') + '<div style="display:flex;align-items:center;gap:8px"><span class="dot" style="background:#E5484D"></span><h2 style="margin:0;flex:1;font-size:15px;font-weight:700">Vice · ' + esc(x.v.name.toLowerCase()) + '</h2>' + (i ? '' : '<span class="small" style="font-weight:700;color:#B3262C;background:#FDECEC;border-radius:8px;padding:4px 8px">Limits, not a goal</span>') + '</div><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">' + x.stats.map(function (v) { return '<div style="background:#F4F4F6;border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:2px"><span style="font-size:20px;font-weight:800">' + v[0] + '</span><span class="small muted" style="line-height:1.3">' + v[1] + '</span></div>'; }).join('') + '</div><span class="small muted">' + x.note + '</span>';
+  }).join('') + '</a>' : '';
   return '<div class="screen has-nav"><header class="big-hdr"><div style="display:flex;flex-direction:column;gap:2px"><span class="date">' + (range === 'Month' ? 'MONTH VIEW' : 'WEEK VIEW · MONDAY START') + '</span><h1>Trends</h1></div></header>' +
     '<div class="seg">' + ['Week', 'Month'].map(function (r) { return '<button class="' + (r === range ? 'on' : '') + '" data-act="range" data-k="' + r + '">' + r + '</button>'; }).join('') + '</div>' +
     '<section class="card trcal" data-calswipe="tr" data-cannext="' + (atNow ? 0 : 1) + '"><div style="display:flex;align-items:center;gap:4px"><button class="calnav" data-act="trPrev" aria-label="Previous ' + range.toLowerCase() + '">' + ic('back', '#111113', 16, 2.6) + '</button><span style="flex:1;text-align:center;font-size:16px;font-weight:800">' + label + '</span><button class="calnav' + (atNow ? ' off' : '') + '" data-act="trNext" aria-label="Next ' + range.toLowerCase() + '"' + (atNow ? ' aria-disabled="true"' : '') + '>' + ic('chev', atNow ? '#C9C9D0' : '#111113', 16, 2.6) + '</button></div>' +
@@ -417,7 +491,7 @@ V.trends = function () { // v0.2-21..23
     '<div class="calgrid" role="img" aria-label="Daily goal rings for ' + label + '" style="row-gap:' + (range === 'Month' ? 6 : 0) + 'px">' + cells + '</div></div>' +
     '<div class="callegend"><span><i style="border:2px solid #111113"></i>Today</span><span><i style="border:1.5px dashed ' + VAC + '"></i>Vacation day</span><span>Swipe for other ' + (range === 'Month' ? 'months' : 'weeks') + '</span></div></section>' +
     '<section class="card list" style="padding:4px 8px 4px 16px">' + rows + '</section>' +
-    '<a href="#vice" class="card" style="display:flex;flex-direction:column;gap:12px"><div style="display:flex;align-items:center;gap:8px"><span class="dot" style="background:#E5484D"></span><h2 style="margin:0;flex:1;font-size:15px;font-weight:700">Vice · alcohol</h2><span class="small" style="font-weight:700;color:#B3262C;background:#FDECEC;border-radius:8px;padding:4px 8px">Limits, not a goal</span></div><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">' + vice.map(function (v) { return '<div style="background:#F4F4F6;border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:2px"><span style="font-size:20px;font-weight:800">' + v[0] + '</span><span class="small muted" style="line-height:1.3">' + v[1] + '</span></div>'; }).join('') + '</div><span class="small muted">' + viceNote + '</span></a></div>' + nav('trends');
+    viceHtml + '</div>' + nav('trends');
 };
 
 /* Nutrition */
@@ -430,15 +504,25 @@ V.nutrition = function () {
     ring(180, 70, 16, '#22A04B', t.kcal / g.kcal, 0.14) +
     '<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px"><span class="huge">' + comma(Math.abs(left)) + '</span><span class="small muted" style="font-weight:600;font-size:13px">kcal ' + (left >= 0 ? 'left' : 'over') + '</span></div></div>' +
     '<div style="display:flex;justify-content:center;gap:6px;font-size:13px;color:#5F5F66;flex-wrap:wrap"><span><b style="color:#111113">' + comma(t.kcal) + '</b> eaten</span><span>·</span><span>target <b style="color:#111113">' + comma(g.kcal) + '</b></span><span>·</span><span>' + (pct > 0 ? '+' : pct < 0 ? '−' : '') + Math.abs(pct) + '% of maintenance</span></div></section>' +
-    '<div class="grid2">' + [['Protein', t.p, g.protein, '#146B36'], ['Fiber', t.fi, g.fiber, '#6CC283']].map(function (m) {
-      return '<div class="tile" style="display:flex;align-items:center;gap:12px">' + ring(56, 22, 7, m[3], m[1] / m[2], 0.16) + '<div style="display:flex;flex-direction:column;gap:1px"><span class="small" style="font-weight:600;color:#3A3A40">' + m[0] + '</span><span style="font-size:18px;font-weight:800">' + Math.round(m[1]) + '<span style="font-size:13px;color:#5F5F66;font-weight:600"> / ' + m[2] + ' g</span></span></div></div>';
+    '<div class="grid3">' + [['Protein', t.p, g.protein, '#146B36', 'g', ''], ['Fiber', t.fi, g.fiber, '#6CC283', 'g', ''], ['Water', wShow(waterOz(tk)), wShow(n(g.water)), WATER, wUnit(), '#water']].map(function (m) { // v0.4-10
+      var tag = m[5] ? 'a href="' + m[5] + '"' : 'div';
+      return '<' + tag + ' class="tile" style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px">' + ring(56, 22, 7, m[3], m[2] ? m[1] / m[2] : 0, 0.16) + '<div style="display:flex;flex-direction:column;align-items:center;gap:1px"><span class="small" style="font-weight:600;color:#3A3A40">' + m[0] + '</span><span style="font-size:17px;font-weight:800">' + comma(m[1]) + '<span style="font-size:12px;color:#5F5F66;font-weight:600"> / ' + comma(m[2]) + ' ' + m[4] + '</span></span></div></' + (m[5] ? 'a' : 'div') + '>';
     }).join('') + '</div>' +
     '<div style="display:flex;gap:20px;padding:0 4px;font-size:13px;color:#5F5F66"><span>Carbs <b style="color:#111113">' + Math.round(t.c) + ' g</b></span><span>Fat <b style="color:#111113">' + Math.round(t.f) + ' g</b></span></div>' +
     '<section class="card list"><div style="display:flex;justify-content:space-between;align-items:baseline;padding-top:10px"><h2 style="margin:0;font-size:15px;font-weight:700">Logged today</h2><span class="small muted">' + foods.length + ' item' + (foods.length === 1 ? '' : 's') + '</span></div>' +
     (foods.length ? foods.map(function (f) {
       return '<div class="row"><div class="grow"><span class="t">' + esc(f.name) + '</span><span class="s">' + Math.round(f.p) + ' g protein · ' + fmtTime(f.t) + (f.serving ? ' · ' + esc(f.serving) : '') + '</span></div><span style="font-size:15px;font-weight:700">' + comma(f.kcal) + '</span><button class="round" style="width:36px;height:36px;box-shadow:none;background:#F4F4F6" data-act="delFood" data-k="' + f.id + '" aria-label="Remove ' + esc(f.name) + '">' + ic('close', '#5F5F66', 14, 2.6) + '</button></div>';
     }).join('') : '<div class="empty">Nothing logged yet today.</div>') + '</section></div>' +
-    '<div class="bottom"><a href="#food" class="btn">' + ic('plus', '#fff', 20, 2.4) + 'Log food</a><a href="#food?scan=1" class="btn light sq" aria-label="Scan a barcode">' + ic('scan', '#111113', 22) + '</a></div>';
+    '<div class="bottom"><a href="#food" class="btn">' + ic('plus', '#fff', 20, 2.4) + 'Log food</a><a href="#water" class="btn sq" style="background:' + WATER_T + ';border-radius:28px" aria-label="Log water">' + ic('water', WATER_D, 22, 2.2) + '</a><a href="#food?scan=1" class="btn light sq" aria-label="Scan a barcode">' + ic('scan', '#111113', 22) + '</a></div>';
+};
+V.water = function () { // v0.4-10: log water pop-up
+  var tk = todayKey(), oz = waterOz(tk), goal = n(S.goals.water), b = n(S.goals.bottle) || 24, left = Math.max(0, goal - oz);
+  return V.nutrition() + '<div class="sheet-back" data-act="closeSheet"><section class="sheet" data-stop="1" aria-label="Log water"><div class="grab"></div>' +
+    '<div style="display:flex;justify-content:space-between;align-items:center"><h1 style="margin:0;font-size:24px;font-weight:800;letter-spacing:-.02em">Log water</h1><button class="round" data-act="closeSheet" aria-label="Close">' + ic('close', '#111113', 18, 2.6) + '</button></div>' +
+    '<section class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:15px;font-weight:700">Bottles</span><span class="small muted">' + wFmt(b) + ' each · set in Goals</span></div><div class="stepper"><button data-act="waterSub" aria-label="One bottle less">−</button><span style="font-size:32px;font-weight:800;min-width:40px;text-align:center">' + (Math.round(oz / b * 10) / 10) + '</span><button data-act="waterAdd" aria-label="One more bottle">+</button></div></section>' +
+    '<form class="card" data-form="water" style="display:flex;align-items:center;gap:10px"><label class="field grow"><span class="small" style="font-weight:600;color:#3A3A40">Other amount · ' + wUnit() + '</span><input type="number" inputmode="decimal" min="0" step="any" placeholder="' + (wUnit() === 'ml' ? '250' : '8') + '" data-in="waterAmt" aria-label="Other amount in ' + wUnit() + '"></label><button class="btn" style="width:auto;padding:0 20px;align-self:flex-end;height:48px;background:' + WATER_D + '">Add</button></form>' +
+    '<p class="note" style="margin:0">' + wFmt(oz) + ' of ' + wFmt(goal) + ' today' + (left > 0 ? ' · ' + wFmt(left) + ' to go' : ' · goal reached') + '. Water is tracked on its own and does not close the ring.</p>' +
+    '</section></div>';
 };
 
 /* Food log: usuals, search, scan */
@@ -594,7 +678,7 @@ function cfKcal(c) { var k = Math.round(n(c.p) * 4 + n(c.c) * 4 + n(c.f) * 9); r
 
 /* Exercise */
 /* v0.3-27/28/34: Week/Month calendar for Exercise and Vice */
-function habitCal(which) {
+function habitCal(which, vc) { // v0.4-06: vc = the vice tracker shown; past days can be tapped
   var key = which === 'ex' ? 'exCal' : 'viceCal', range = UI[key] === 'Month' ? 'Month' : 'Week', off = UI[key + 'Off'] || 0;
   var now = new Date(), tk = todayKey(), days = [], lead = 0, label;
   if (range === 'Month') {
@@ -608,7 +692,7 @@ function habitCal(which) {
     var e = parseKey(days[6]);
     label = (off === 0 ? 'This week · ' : '') + MON[m.getMonth()] + ' ' + m.getDate() + ' – ' + (e.getMonth() !== m.getMonth() ? MON[e.getMonth()] + ' ' : '') + e.getDate();
   }
-  var isM = range === 'Month', sz = isM ? 34 : 38, atNow = off >= 0, cells = '';
+  var isM = range === 'Month', sz = isM ? 34 : 38, atNow = off >= 0, cells = '', sel = which === 'vice' ? (UI.viceSel || tk) : null;
   for (i = 0; i < lead; i++) cells += '<span></span>';
   days.forEach(function (k) {
     var fut = k > tk, today = k === tk, x = fut ? null : peek(k), bg = fut ? '#FFFFFF' : '#EDEDF1', inner = '';
@@ -616,15 +700,20 @@ function habitCal(which) {
       var ws = x.workouts.filter(function (y) { return y.kind; }), y = ws[ws.length - 1];
       if (y) { bg = y.kind === 'cardio' ? '#B5400F' : '#F2622E'; inner = ic(y.kind, '#fff', isM ? 14 : 16, 2.6); }
     }
-    if (x && which === 'vice' && x.drinks > 0) { bg = x.drinks > S.goals.perNight ? '#8E1B20' : '#C62F35'; inner = String(x.drinks); }
+    if (which === 'vice') {
+      var vcn = fut ? 0 : viceCount(k, vc.id), isSel = k === sel, pd = parseKey(k);
+      if (vcn > 0) { bg = vcn > vc.max ? '#8E1B20' : '#C62F35'; inner = String(vcn); }
+      cells += '<button class="hcd hcbtn"' + (fut ? ' disabled' : ' data-act="viceDay" data-k="' + k + '"') + ' aria-label="' + DOWL[pd.getDay()] + ' ' + MON[pd.getMonth()] + ' ' + pd.getDate() + ', ' + vcn + ' ' + viceKind(vc).unit + (fut ? '' : '. Tap to log this day.') + '"' + (isSel ? ' aria-pressed="true"' : '') + '><span class="hcc" style="width:' + sz + 'px;height:' + sz + 'px;background:' + bg + ';border:' + (today ? '2px solid #111113' : fut ? '1.5px dashed #C9C9D0' : 'none') + ';box-shadow:' + (isSel && !today ? '0 0 0 2px #fff,0 0 0 4px #E5484D' : 'none') + '">' + inner + '</span><span style="font-size:10px;font-weight:' + (today || isSel ? 800 : 600) + ';color:' + (today || isSel ? '#111113' : '#6B6B72') + '">' + pd.getDate() + '</span></button>';
+      return;
+    }
     cells += '<div class="hcd"><span class="hcc" style="width:' + sz + 'px;height:' + sz + 'px;background:' + bg + ';border:' + (today ? '2px solid #111113' : fut ? '1.5px dashed #C9C9D0' : 'none') + '">' + inner + '</span><span style="font-size:10px;font-weight:' + (today ? 800 : 600) + ';color:' + (today ? '#111113' : '#6B6B72') + '">' + parseKey(k).getDate() + '</span></div>';
   });
   var legend = which === 'ex' ? [['push', '#F2622E', 'Push'], ['pull', '#F2622E', 'Pull'], ['legs', '#F2622E', 'Legs'], ['cardio', '#B5400F', 'Cardio']].map(function (l) { return '<span><i style="background:' + l[1] + '">' + ic(l[0], '#fff', 10, 3) + '</i>' + l[2] + '</span>'; }).join('')
-    : '<span><i style="background:#C62F35">2</i>Drinks that night</span><span><i style="background:#8E1B20">' + (S.goals.perNight + 1) + '</i>Over ' + S.goals.perNight + ' in a night</span>';
+    : '<span><i style="background:#C62F35">' + Math.min(2, vc.max) + '</i>' + cap(viceKind(vc).unit) + ' that ' + viceDayWord(vc) + '</span><span><i style="background:#8E1B20">' + (vc.max + 1) + '</i>Over your daily max</span><span>Tap a past day to log it</span>';
   return '<section class="card hcal" data-calswipe="' + which + '" data-cannext="' + (atNow ? 0 : 1) + '"><div class="seg" role="tablist" aria-label="Calendar range">' + ['Week', 'Month'].map(function (r) { return '<button role="tab" aria-selected="' + (r === range) + '" class="' + (r === range ? 'on' : '') + '" data-act="calRange" data-k="' + which + '|' + r + '">' + r + '</button>'; }).join('') + '</div>' +
     '<div style="display:flex;align-items:center;gap:4px"><button class="calnav" style="width:36px;height:36px" data-act="calPrev" data-k="' + which + '" aria-label="Previous ' + range.toLowerCase() + '">' + ic('back', '#111113', 14, 2.6) + '</button><span style="flex:1;text-align:center;font-size:15px;font-weight:800">' + label + '</span><button class="calnav' + (atNow ? ' off' : '') + '" style="width:36px;height:36px" data-act="calNext" data-k="' + which + '" aria-label="Next ' + range.toLowerCase() + '">' + ic('chev', atNow ? '#C9C9D0' : '#111113', 14, 2.6) + '</button></div>' +
     '<div class="calslide"><div class="calgrid calhead">' + 'MTWTFSS'.split('').map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</div>' +
-    '<div class="calgrid" role="img" aria-label="' + (which === 'ex' ? 'Workouts' : 'Drinks per night') + ' for ' + label + '" style="row-gap:6px">' + cells + '</div></div>' +
+    '<div class="calgrid" role="img" aria-label="' + (which === 'ex' ? 'Workouts' : esc(vc.name) + ' per day') + ' for ' + label + '"' + (which === 'vice' ? ' role="group"' : '') + ' style="row-gap:6px">' + cells + '</div></div>' +
     '<div class="hclegend">' + legend + '</div></section>';
 }
 V.exercise = function () {
@@ -656,7 +745,7 @@ V.exercise = function () {
       var sub = y.kind === 'cardio' ? (y.type || 'Cardio') + (y.dist ? ' · ' + dist(y.dist) : '') + ' · ' + Math.round(y.min) + ' min' : (y.ex && y.ex.length ? y.ex.map(function (e) { return e.name; }).slice(0, 4).join(', ') : 'Quick log') + (y.min ? ' · ' + Math.round(y.min) + ' min' : '');
       var sets = y.ex ? sum(y.ex, function (e) { return e.sets.filter(function (s) { return s.done; }).length; }) : 0;
       var title = (y.kind === 'cardio' ? (y.type || 'Cardio') : liftShort(y.kind)) + ' · ' + dn;
-      return '<div class="row"><div class="grow"><span class="t">' + esc(title) + '</span><span class="s">' + esc(sub) + '</span></div>' + (sets ? '<span class="small" style="font-weight:700">' + sets + ' sets</span>' : '') + '<button class="round" style="width:40px;height:40px;box-shadow:none;background:#F4F4F6" data-act="delWorkout" data-k="' + h.k + '|' + y.id + '" aria-label="Delete ' + esc(title) + '">' + ic('trash', '#5F5F66', 15) + '</button></div>';
+      return '<div class="row"><div class="grow"><span class="t">' + esc(title) + '</span><span class="s">' + esc(sub) + '</span></div>' + (sets || y.planned ? '<span class="small" style="font-weight:700;white-space:nowrap">' + sets + (y.planned ? '/' + y.planned : '') + ' sets</span>' : '') + '<button class="round" style="width:40px;height:40px;box-shadow:none;background:#F4F4F6" data-act="delWorkout" data-k="' + h.k + '|' + y.id + '" aria-label="Delete ' + esc(title) + '">' + ic('trash', '#5F5F66', 15) + '</button></div>';
     }).join('') : '<div class="empty">No workouts yet this week.</div>') + '</section></div>';
 };
 
@@ -769,13 +858,20 @@ V.sleep = function () {
     }
   }
   var stages = s && (s.deep || s.rem || s.light) ? [['Deep', s.deep, '#2B278A'], ['REM', s.rem, '#5C58DA'], ['Light', s.light, '#A6A3EE'], ['Awake', s.awake, '#E2E1F7']].filter(function (x) { return x[1]; }) : null;
-  return '<div class="screen">' + hdr('Sleep', '', S.lastSync ? 'Synced ' + fmtTime(S.lastSync) : '') +
-    '<section class="card" style="display:flex;align-items:center;gap:18px">' + ring(120, 48, 14, '#4B47C9', s ? s.min / (g.sleep * 60) : 0, 0.14, '<text x="60" y="66" text-anchor="middle" font-family="Inter,sans-serif" font-size="20" font-weight="800" fill="#111113">' + (s ? fmtDur(s.min) : '—') + '</text>') +
-    '<div style="display:flex;flex-direction:column;gap:6px"><span class="small muted">goal ' + g.sleep + 'h</span>' + (s ? '<span style="font-size:14px"><b>Bedtime</b> ' + fmtHM(s.bed) + '</span><span style="font-size:14px"><b>Woke up</b> ' + fmtHM(s.wake) + '</span>' + (sched ? '<span class="small" style="font-weight:700;color:#2B278A">' + sched + '</span>' : '') : '<span style="font-size:14px;color:#5F5F66">No sleep synced for last night yet.</span>') + '</div></section>' +
+  var manual = S.settings.sleepSrc !== 'health', entry = manual && (!s || UI.sleepEdit); // v0.4-05
+  var sd = UI.sleepDraft || (UI.sleepDraft = lastSleepTimes());
+  return '<div class="screen">' + hdr('Sleep', '', manual ? (s ? 'Entered by you' : '') : (S.lastSync ? 'Synced ' + fmtTime(S.lastSync) : '')) +
+    (entry ? '<section class="card" style="background:#4B47C9;color:#fff;display:flex;flex-direction:column;gap:14px"><div style="display:flex;flex-direction:column;gap:4px"><h2 style="margin:0;font-size:18px;font-weight:800">How did you sleep last night?</h2><span style="font-size:13px;opacity:.85;line-height:1.4">Enter when you fell asleep and woke up. You can fix it later today.</span></div>' +
+      '<div class="grid2" style="gap:10px"><label class="sleepin"><span>Fell asleep</span><input type="time" value="' + sd.bed + '" data-in="sleepBed"></label><label class="sleepin"><span>Woke up</span><input type="time" value="' + sd.wake + '" data-in="sleepWake"></label></div>' +
+      '<button class="btn" style="flex:none;background:#fff;color:#2B278A" data-act="sleepSave" id="sleepSaveBtn">Save · ' + fmtDur(sleepDur(sd.bed, sd.wake)) + '</button></section>' : '') +
+    (entry && !s ? '' : '<section class="card" style="display:flex;align-items:center;gap:18px">' + ring(120, 48, 14, '#4B47C9', s ? s.min / (g.sleep * 60) : 0, 0.14, '<text x="60" y="66" text-anchor="middle" font-family="Inter,sans-serif" font-size="20" font-weight="800" fill="#111113">' + (s ? fmtDur(s.min) : '—') + '</text>') +
+    '<div style="display:flex;flex-direction:column;gap:6px"><span class="small muted">goal ' + g.sleep + 'h</span>' + (s ? '<span style="font-size:14px"><b>Bedtime</b> ' + fmtHM(s.bed) + '</span><span style="font-size:14px"><b>Woke up</b> ' + fmtHM(s.wake) + '</span>' + (sched ? '<span class="small" style="font-weight:700;color:#2B278A">' + sched + '</span>' : '') : '<span style="font-size:14px;color:#5F5F66">No sleep synced for last night yet.</span>') + (manual && s && !entry ? '<button class="pill" style="height:34px;align-self:flex-start;font-size:13px" data-act="sleepEdit">' + ic('pen', '#111113', 14, 2.4) + '&nbsp;Edit times</button>' : '') + '</div></section>') +
     (stages ? '<section class="card" style="display:flex;flex-direction:column;gap:10px"><h2 style="margin:0;font-size:15px;font-weight:700">Stages</h2><div style="display:flex;height:14px;border-radius:7px;overflow:hidden">' + stages.map(function (x) { return '<span style="flex:' + x[1] + ';background:' + x[2] + '"></span>'; }).join('') + '</div><div class="grid4" style="gap:6px">' + stages.map(function (x) { return '<div><div class="lbl" style="font-size:12px"><span class="dot" style="background:' + x[2] + '"></span>' + x[0] + '</div><div style="font-weight:800">' + fmtDur(x[1]) + '</div></div>'; }).join('') + '</div></section>' : '') +
     '<section class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px"><h2 style="margin:0;font-size:15px;font-weight:700">Last 7 nights</h2><span class="small muted">' + (have.length ? 'avg ' + fmtDur(avg * 60) + ' · ' + onGoal + ' of ' + have.length + ' on goal' : 'no data yet') + '</span></div>' + bars(nights, 130) + '</section>' +
-    '<p class="note">Sleep is read automatically from Whoop through Apple Health using an iPhone Shortcut. There is nothing to log here. <a class="link" href="#health">Shortcut setup</a></p></div>';
+    '<p class="note">' + (manual ? 'Sleep is entered by hand for now. To read it from Apple Health instead, switch Sleep to Apple Health in Settings, then Goals.' : 'Sleep is read from Whoop through Apple Health by the Habit Sync shortcut. Switch back to manual entry in Settings, then Goals. <a class="link" href="#health">Shortcut setup</a>') + '</p></div>';
 };
+function sleepDur(bed, wake) { var m = function (t) { var p = String(t || '0:0').split(':'); return +p[0] * 60 + +p[1]; }; return (m(wake) - m(bed) + 1440) % 1440; }
+function lastSleepTimes() { var x = peek(todayKey()); if (x && x.sleep && x.sleep.bed) return { bed: x.sleep.bed, wake: x.sleep.wake }; for (var i = 1; i <= 14; i++) { var y = peek(keyOf(addDays(new Date(), -i))); if (y && y.sleep && y.sleep.bed && y.sleep.wake) return { bed: y.sleep.bed, wake: y.sleep.wake }; } return { bed: '23:00', wake: '07:00' }; }
 
 /* Health shortcut setup */
 V.health = function () {
@@ -821,12 +917,12 @@ function journalSuggestions(k) {
     else if (cardio) out.push({ why: 'You did ' + Math.round(cardio.min) + ' min of ' + (cardio.type || 'cardio').toLowerCase(), q: 'How did your body feel on the ' + (cardio.type || 'cardio').toLowerCase() + '? Would you change anything next time?', color: COLORS.exercise });
     if (d.sleep && d.sleep.min < 360) out.push({ why: 'Under 6 hours of sleep', q: 'What kept you up last night, and what would make tonight easier?', color: COLORS.sleep });
   }
-  if (y && y.drinks > 0) out.push({ why: y.drinks + ' drink' + (y.drinks === 1 ? '' : 's') + ' last night', q: 'How did last night\'s drinks affect how you felt today?', color: COLORS.vice });
+  if (y && y.drinks > 0 && viceOn().some(function (v) { return v.id === 'alcohol'; })) out.push({ why: y.drinks + ' drink' + (y.drinks === 1 ? '' : 's') + ' last night', q: 'How did last night\'s drinks affect how you felt today?', color: COLORS.vice });
   S.books.forEach(function (b) { if (b.finishedAt && keyOf(new Date(b.finishedAt)) === k) out.push({ why: 'You finished ' + b.title, q: 'What will stay with you from ' + b.title + '?', color: COLORS.reading }); });
   var st = 0; for (var x = parseKey(k); medMin(keyOf(x)) >= g.med && st < 400; x = addDays(x, -1)) st++;
   if (st >= 3) out.push({ why: st + '-day meditation streak', q: 'What has a steady meditation habit changed for you lately?', color: COLORS.meditation });
-  var open = { reading: ['Reading goal still open', 'What got in the way of reading today?'], meditation: ['Meditation goal still open', 'What got in the way of sitting down to meditate today?'], exercise: ['No workout yet today', 'What would make it easier to fit a workout in tomorrow?'], nutrition: ['Protein goal still open', 'How did eating go today? What made protein hard to hit?'] };
-  ['reading', 'meditation', 'exercise', 'nutrition'].some(function (h) { if (habitProgress(h, k) < 1) { out.push({ why: open[h][0], q: open[h][1], color: COLORS[h] }); return true; } });
+  var open = { reading: ['Reading goal still open', 'What got in the way of reading today?'], meditation: ['Meditation goal still open', 'What got in the way of sitting down to meditate today?'], exercise: ['No workout yet today', 'What would make it easier to fit a workout in tomorrow?'], nutrition: S.settings.ring === 'plus' ? ['Calorie goal still open', 'How did eating go today? What made it hard to eat enough?'] : S.settings.ring === 'minus' ? ['Over your calories', 'How did eating go today? What pushed you over?'] : ['Protein goal still open', 'How did eating go today? What made protein hard to hit?'] };
+  ['reading', 'meditation', 'exercise', 'nutrition'].some(function (h) { if (isOn(h) && habitProgress(h, k) < 1) { out.push({ why: open[h][0], q: open[h][1], color: COLORS[h] }); return true; } });
   return out.slice(0, 3);
 }
 function promptBox(e) {
@@ -921,7 +1017,7 @@ V['reading-session'] = function () {
     picker +
     '<section class="card" style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:28px 16px"><span class="small muted" style="font-weight:700">THIS SESSION</span><span class="timer" data-tick="read">' + fmtClock(el) + '</span><span class="small muted" data-tick="readLeft">' + (!r.started ? (r.cur ? 'Ready when you are' : 'Pick a book to start') : left > 0 ? Math.ceil(left / 60) + ' min to today\'s goal' : 'Today\'s goal reached') + '</span></section>' +
     pages +
-    '<p class="note">' + (cur.length > 1 ? 'Switch books any time; the timer keeps going and each book gets the time it was selected. ' : '') + 'Sessions under 1 minute aren\'t saved, page numbers included.</p>' +
+    (cur.length > 1 ? '<p class="note">Switch books any time; the timer keeps going and each book gets the time it was selected.</p>' : '') +
     '</div><div class="bottom">' + bottom + '</div>';
 };
 /* v0.3-21: this week's reading sessions in a sheet over Reading */
@@ -933,9 +1029,9 @@ V['reading-week'] = function () {
   var body = '<div class="grab"></div><div style="display:flex;justify-content:space-between;align-items:center"><div style="display:flex;flex-direction:column;gap:2px"><h1 style="margin:0;font-size:22px;font-weight:800;letter-spacing:-.02em">This week</h1><span class="small muted" style="font-size:13px;font-weight:600">' + Math.round(total) + ' min · ' + rows.length + ' session' + (rows.length === 1 ? '' : 's') + '</span></div><button class="round" data-act="closeSheet" aria-label="Close">' + ic('close', '#111113', 18, 2.6) + '</button></div>' +
     '<div class="card list">' + (rows.length ? rows.map(function (x) {
       var dt = parseKey(x.k), b = book(x.r.book), title = b ? b.title : 'Reading', t = x.r.t ? fmtTime(x.r.t) : '';
-      return swRow('readsess|' + x.k + '|' + x.i, 'Delete', '<div class="row" style="min-height:60px"><div style="width:40px;display:flex;flex-direction:column;align-items:center;flex-shrink:0"><span class="small muted" style="font-weight:700;font-size:11px">' + DOW[dt.getDay()].toUpperCase() + '</span><span style="font-size:18px;font-weight:800">' + dt.getDate() + '</span></div><div class="grow"><span class="t">' + esc(title) + '</span><span class="s">' + (t ? t : '') + (x.r.page ? (t ? ' · ' : '') + 'to page ' + x.r.page : '') + '</span></div><span style="font-size:15px;font-weight:800">' + Math.round(n(x.r.min)) + ' min</span></div>');
+      return swRow('readsess|' + x.k + '|' + x.i, 'Delete', '<div class="row" style="min-height:60px"><div style="width:40px;display:flex;flex-direction:column;align-items:center;flex-shrink:0"><span class="small muted" style="font-weight:700;font-size:11px">' + DOW[dt.getDay()].toUpperCase() + '</span><span style="font-size:18px;font-weight:800">' + dt.getDate() + '</span></div><div class="grow"><span class="t">' + esc(title) + '</span><span class="s">' + (t ? t : '') + (x.r.page ? (t ? ' · ' : '') + 'to page ' + x.r.page : '') + '</span></div><button class="rmin" data-act="editRead" data-k="' + x.k + '|' + x.i + '" aria-label="Change time, ' + Math.round(n(x.r.min)) + ' minutes">' + Math.round(n(x.r.min)) + ' min' + ic('pen', '#1F63B8', 13, 2.4) + '</button></div>');
     }).join('') : '<div class="empty">No reading sessions this week.</div>') + '</div>' +
-    '<p class="note" style="margin:0 4px">Swipe a session left to delete it. Its minutes come off this week\'s totals. The page you\'re on stays the same.</p>';
+    '<p class="note" style="margin:0 4px">Tap a session\'s time to change it, for example if you forgot to start the timer. Swipe a session left to delete it. Its minutes come off this week\'s totals. The page you\'re on stays the same.</p>';
   return V.reading() + '<div class="sheet-back" data-act="closeSheet"><section class="sheet" data-stop="1" aria-label="This week\'s reading sessions">' + body + '</section></div>';
 };
 V.library = function () {
@@ -1060,17 +1156,50 @@ function finishMed(early) {
 }
 
 /* Vice */
-V.vice = function () {
-  var w = weekStats(), g = S.goals, tk = todayKey(), d = peek(tk), tonight = d ? d.drinks : 0, m = monday(new Date());
-  var note = tonight === 0 ? 'Nothing logged tonight. Tap + if you have a drink.' : tonight < g.perNight ? (w.nights <= g.nights ? 'This counts as a drinking night. ' : '') + (g.perNight - tonight) + ' left before your nightly max.' : tonight === g.perNight ? 'That is your ' + g.perNight + '-drink max for tonight.' : 'Over your ' + g.perNight + '-drink max tonight.';
-  var nl = Math.max(0, g.nights - w.nights);
+function curVice() { var vs = S.vices; return vs.filter(function (v) { return v.id === UI.viceTab; })[0] || vs[0]; }
+V.vice = function () { // v0.4-06/07
+  var v = curVice(), K = viceKind(v), tk = todayKey(), sel = UI.viceSel || tk, isToday = sel === tk, m = monday(new Date());
+  var w = viceWeek(v), left = v.days - w.days, cnt = viceCount(sel, v.id), dw = K.dayWord, sd = parseKey(sel);
+  var tabs = S.vices.map(function (t) {
+    var on = t.id === v.id;
+    return '<button role="tab" aria-selected="' + on + '" class="vtab' + (on ? ' on' : '') + '" data-act="viceTab" data-k="' + t.id + '" data-hold="viceHold">' + ic(viceIcon(t), on ? '#fff' : '#111113', 16, 2.2) + esc(t.name) + '</button>';
+  }).join('') + (S.vices.length < MAX_VICES ? '<a href="#vice-add" class="vtab vadd">' + ic('plus', '#3A3A40', 14, 2.6) + 'Add tracker</a>' : '');
+  var title = isToday ? (dw === 'night' ? 'Tonight' : 'Today') : DOWL[sd.getDay()] + ', ' + MON[sd.getMonth()] + ' ' + sd.getDate();
+  var note;
+  if (cnt === 0) note = isToday ? 'Nothing logged ' + (dw === 'night' ? 'tonight' : 'today') + '. Tap + to add one.' : 'Nothing logged that day. Tap + to add.';
+  else if (cnt < v.max) note = (v.max - cnt) + ' left before your daily max of ' + v.max + '.';
+  else if (cnt === v.max) note = 'That is your ' + v.max + '-' + K.one + ' max for the day.';
+  else note = 'Over your ' + v.max + '-' + K.one + ' max that day.';
   return '<div class="screen">' + hdr('Vice', '', 'Week of ' + MON[m.getMonth()] + ' ' + m.getDate()) +
-    '<div class="pills"><span class="pill" style="background:#111113;color:#fff;border:none">Alcohol</span><span class="pill" style="color:#8A8A92">+ Add tracker · later</span></div>' +
-    '<section class="card" style="display:flex;align-items:center;gap:18px">' + ring(110, 44, 12, '#E5484D', g.nights ? w.nights / g.nights : 0, 0.16, '<text x="55" y="60" text-anchor="middle" font-family="Inter,sans-serif" font-size="22" font-weight="800" fill="#111113">' + w.nights + '/' + g.nights + '</text>') +
-    '<div style="display:flex;flex-direction:column;gap:4px"><span class="small muted" style="font-weight:600">nights</span><span style="font-size:18px;font-weight:800">' + (w.nights > g.nights ? 'Over by ' + (w.nights - g.nights) : nl + ' night' + (nl === 1 ? '' : 's') + ' left') + '</span><span class="small muted">Resets Monday</span></div></section>' +
-    habitCal('vice') +
-    '<section class="card" style="display:flex;flex-direction:column;gap:12px"><div style="display:flex;justify-content:space-between;align-items:center"><div style="display:flex;flex-direction:column"><span style="font-size:15px;font-weight:700">Tonight</span><span class="small muted">Standard drinks · max ' + g.perNight + '</span></div><div class="stepper"><button data-act="drink" data-k="-1" aria-label="One fewer">−</button><span style="font-size:32px;font-weight:800;min-width:30px;text-align:center">' + tonight + '</span><button data-act="drink" data-k="1" aria-label="One more">+</button></div></div><span class="small" style="color:' + (tonight > g.perNight ? '#B3262C' : '#5F5F66') + '">' + note + '</span></section>' +
+    '<div class="vtabs" role="tablist" aria-label="Trackers">' + tabs + '</div>' +
+    '<span class="small muted" style="margin:-6px 4px 0;font-size:11px">Up to 3 trackers. Press and hold a tab to rename or remove it.</span>' +
+    '<section class="card" style="display:flex;align-items:center;gap:18px">' + ring(110, 44, 12, '#E5484D', v.days ? w.days / v.days : (w.days ? 1 : 0), 0.16, '<text x="55" y="60" text-anchor="middle" font-family="Inter,sans-serif" font-size="22" font-weight="800" fill="#111113">' + w.days + '/' + v.days + '</text>') +
+    '<div style="display:flex;flex-direction:column;gap:10px"><div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:18px;font-weight:800">' + (left > 0 ? left + ' ' + dw + (left === 1 ? '' : 's') + ' left' : left === 0 ? 'Limit reached' : 'Over by ' + (-left)) + '</span><span class="small muted">' + dw + 's this week · resets Monday</span></div>' +
+    '<div style="display:flex;flex-direction:column;gap:2px"><span class="small muted" style="font-weight:600">' + cap(K.unit) + ' this week</span><span style="font-size:18px;font-weight:800">' + w.total + '</span></div></div></section>' +
+    habitCal('vice', v) +
+    '<section class="card" style="display:flex;flex-direction:column;gap:12px;' + (isToday ? '' : 'background:#FFF5F5;box-shadow:inset 0 0 0 1.5px #E5484D') + '"><div style="display:flex;justify-content:space-between;align-items:center"><div style="display:flex;flex-direction:column"><span style="font-size:15px;font-weight:700">' + title + '</span><span class="small muted">' + (v.kind === 'alcohol' ? 'Standard drinks' : cap(K.unit) + ' used') + ' · max ' + v.max + '</span></div><div class="stepper"><button data-act="viceStep" data-k="-1" aria-label="One fewer">−</button><span style="font-size:32px;font-weight:800;min-width:30px;text-align:center" aria-live="polite">' + cnt + '</span><button data-act="viceStep" data-k="1" aria-label="One more">+</button></div></div><span class="small" style="font-weight:600;color:' + (cnt >= v.max && cnt ? '#B3262C' : '#5F5F66') + '">' + note + '</span>' +
+    (isToday ? '' : '<button class="pill" style="align-self:flex-start;background:#111113;color:#fff;border:none;height:34px" data-act="viceToday">Back to today</button>') + '</section>' +
+    '<span class="small muted" style="margin:-4px 4px 0;font-size:11px;line-height:1.5">Leaving this page always brings the counter back to today.</span>' +
     '</div>';
+};
+V['vice-add'] = function () { // v0.4-07: add a tracker
+  var a = UI.viceAdd || (UI.viceAdd = { pick: '', name: '' }), have = {};
+  S.vices.forEach(function (v) { have[v.kind] = true; });
+  var opts = [['cigs', 'Cigarettes'], ['weed', 'Weed'], ['custom', 'Custom']];
+  var why = a.pick === 'cigs' ? 'There is no safe level of smoking (US Surgeon General, 2020). A low limit helps you see each one.' : a.pick === 'weed' ? 'Lower-Risk Cannabis Use Guidelines (Fischer et al., 2022): use less often, ideally no more than one day a week.' : a.pick === 'custom' ? 'Starts at 1 day a week and 1 time a day. Change limits any time in Goals.' : 'Pick what to track. Limits start low and you can change them in Goals.';
+  var nm = a.pick === 'cigs' ? 'Cigarettes' : a.pick === 'weed' ? 'Weed' : (a.name || '').trim();
+  var ok = a.pick && nm;
+  var unit = a.pick === 'cigs' ? 'Cigarettes' : 'Times used';
+  return V.vice() + '<div class="sheet-back" data-act="closeSheet"><section class="sheet" data-stop="1" aria-label="Add a tracker"><div class="grab"></div>' +
+    '<div style="display:flex;justify-content:space-between;align-items:center"><h1 style="margin:0;font-size:22px;font-weight:800;letter-spacing:-.02em">Add a tracker</h1><button class="round" data-act="closeSheet" aria-label="Close">' + ic('close', '#111113', 18, 2.6) + '</button></div>' +
+    '<div class="grid3" role="radiogroup" aria-label="Tracker">' + opts.map(function (o) {
+      var taken = o[0] !== 'custom' && have[o[0]], on = a.pick === o[0];
+      return '<button role="radio" aria-checked="' + on + '"' + (taken ? ' disabled' : '') + ' class="qbtn" data-act="vicePick" data-k="' + o[0] + '" style="opacity:' + (taken ? .4 : 1) + ';box-shadow:' + (on ? 'inset 0 0 0 2px #111113' : 'inset 0 0 0 1px #E3E3E8') + '"><span class="ic" style="background:#FBE1E2;width:40px;height:40px;border-radius:14px">' + ic(VICE_KINDS[o[0]].icon, '#B3262C', 22, 2.2) + '</span>' + o[1] + '</button>';
+    }).join('') + '</div>' +
+    (a.pick === 'custom' ? '<label class="field" style="background:#fff"><span class="small muted" style="font-weight:600">Name</span><input data-in="viceName" value="' + esc(a.name) + '" placeholder="e.g. Vaping" maxlength="20" style="font-size:17px;font-weight:700"></label>' : '') +
+    '<section class="card list" style="padding:4px 16px"><div class="row"><div class="grow"><span class="t">Days per week</span><span class="s">Limit, resets Monday</span></div><span class="gval">1</span></div><div class="row"><div class="grow"><span class="t">Max per day</span><span class="s">' + unit + '</span></div><span class="gval">1</span></div></section>' +
+    '<p class="note" style="margin:0 4px">' + why + '</p>' +
+    '<button class="btn" data-act="viceAddOk"' + (ok ? '' : ' disabled') + '>' + (ok ? 'Add ' + esc(nm) : 'Add tracker') + '</button></section></div>';
 };
 
 /* Settings & goals */
@@ -1078,36 +1207,68 @@ V.settings = function () {
   var u = S.settings.units;
   function seg(list, cur, act) { return '<div class="seg" style="width:140px">' + list.map(function (l) { return '<button class="' + (l === cur ? 'on' : '') + '" data-act="' + act + '" data-k="' + l + '">' + l + '</button>'; }).join('') + '</div>'; }
   return '<div class="screen">' + hdr('Settings') +
-    '<a href="#goals" class="goalstile"><svg width="48" height="48" viewBox="0 0 160 160" aria-hidden="true" style="flex-shrink:0"><g transform="rotate(-90 80 80)" fill="none" stroke-width="18" stroke-linecap="round">' + HABITS.map(function (h, i) { return '<circle cx="80" cy="80" r="62" stroke="' + COLORS[h.key] + '" stroke-dasharray="51 339" stroke-dashoffset="' + (-65 * i) + '"/>'; }).join('') + '</g></svg><div style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:16px;font-weight:700">Goals</span><span style="font-size:13px;color:#C9C9D0">Targets for 6 habits and your Vice limits</span></div>' + ic('chev', '#FFFFFF', 18, 2.4) + '</a>' + // v0.3-23
+    '<a href="#goals" class="goalstile"><svg width="48" height="48" viewBox="0 0 160 160" aria-hidden="true" style="flex-shrink:0"><g transform="rotate(-90 80 80)" fill="none" stroke-width="18" stroke-linecap="round">' + HABITS.map(function (h, i) { return '<circle cx="80" cy="80" r="62" stroke="' + COLORS[h.key] + '" stroke-dasharray="51 339" stroke-dashoffset="' + (-65 * i) + '"/>'; }).join('') + '</g></svg><div style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:16px;font-weight:700">Goals</span><span style="font-size:13px;color:#C9C9D0">Targets, water, what you track and your Vice limits</span></div>' + ic('chev', '#FFFFFF', 18, 2.4) + '</a>' + // v0.3-23
     (function () { var on = S.vacation && S.vacation.on, since = on && S.vacation.since ? parseKey(S.vacation.since) : null;
       return '<h2 class="sec-label">Away</h2><section class="card vacrow' + (on ? ' on' : '') + '"><span class="vacic">' + ic('palm', '#B8860B', 20, 2) + '</span><div class="grow" style="display:flex;flex-direction:column;gap:1px"><span style="font-size:15px;font-weight:600">Vacation mode</span><span class="small muted">' + (on ? 'On since ' + DOW[since.getDay()] + ', ' + MON[since.getMonth()] + ' ' + since.getDate() : 'Mark days away so they don\'t count against you') + '</span></div><button class="toggle' + (on ? ' on' : '') + '" role="switch" aria-checked="' + !!on + '" aria-label="Vacation mode" data-act="vacToggle"></button></section>'; })() +
-    '<h2 class="sec-label">Units</h2><section class="card list"><div class="row"><span class="grow t">Weight</span>' + seg(['lbs', 'kg'], u.weight, 'unitW') + '</div><div class="row"><span class="grow t">Distance</span>' + seg(['mi', 'km'], u.dist, 'unitD') + '</div></section>' +
-    '<h2 class="sec-label">Apple Health</h2><a href="#health" class="card list"><div class="row"><div class="grow"><span class="t">Sleep and steps shortcut</span><span class="s">' + (S.lastSync ? 'Last synced ' + new Date(S.lastSync).toLocaleString() : 'Not set up yet') + '</span></div>' + ic('chev', '#8A8A92', 18) + '</div></a>' +
+    '<h2 class="sec-label">Units</h2><section class="card list"><div class="row"><span class="grow t">Weight</span>' + seg(['lbs', 'kg'], u.weight, 'unitW') + '</div><div class="row"><span class="grow t">Distance</span>' + seg(['mi', 'km'], u.dist, 'unitD') + '</div><div class="row"><span class="grow t">Water</span>' + seg(['oz', 'ml'], u.water || 'oz', 'unitWater') + '</div></section>' +
+    '<h2 class="sec-label">Apple Health</h2><a href="#health" class="card list"><div class="row"><div class="grow"><span class="t">Sleep and steps shortcut</span><span class="s">' + (S.lastSync ? 'Last synced ' + new Date(S.lastSync).toLocaleString() : 'Not set up yet') + (S.settings.sleepSrc === 'health' ? '' : '. Sleep: off, entered by hand (switch in Goals)') + '</span></div>' + ic('chev', '#8A8A92', 18) + '</div></a>' +
     '<h2 class="sec-label">Food database</h2><section class="card list"><label class="row"><div class="grow"><span class="t">USDA API key</span><span class="s">Optional. The shared free key allows about 30 searches an hour. Get your own free key at fdc.nal.usda.gov.</span></div></label><input class="plain" style="height:44px;font-size:15px;border-top:1px solid #EEEEF1" placeholder="Paste key (optional)" value="' + esc(S.settings.usdaKey) + '" data-in="usdaKey"></section>' +
     '<h2 class="sec-label">Reminders</h2><section class="card"><p class="note" style="margin:0">Reminders come with the real iPhone app. For now, set them in the iPhone Reminders or Clock app.</p></section>' +
     '<h2 class="sec-label">Your data</h2><section class="card list"><button class="row" style="width:100%;text-align:left" data-act="exportCsv"><span class="grow t">Export my data</span><span class="small muted">CSV</span></button><button class="row" style="width:100%;text-align:left" data-act="backup"><span class="grow t">Back up everything</span><span class="small muted">JSON file</span></button><label class="row" style="cursor:pointer"><span class="grow t">Restore from backup</span><input type="file" accept="application/json,.json" data-in="restore" style="display:none"><span class="small muted">Choose file</span></label></section>' +
     '<p class="note">Everything is stored only on this phone, in Safari. Back up once in a while so nothing is lost if Safari data gets cleared.</p>' +
     '<section class="card list"><a href="#onboarding" class="row"><span class="grow t">Run setup again</span></a><button class="row" style="width:100%;text-align:left" data-act="sample"><span class="grow t">Load sample week</span><span class="small muted">to try it out</span></button><button class="row" style="width:100%;text-align:left;color:#B3262C" data-act="wipe"><span class="grow t">Erase all data</span></button></section></div>';
 };
+function goalsDraft() { // v0.4-18: everything on Goals is a draft until Save
+  if (UI.gd) return UI.gd;
+  var g = Object.assign({}, S.goals); g.water = wShow(n(g.water)); g.bottle = wShow(n(g.bottle));
+  UI.gd = { g: g, plan: S.settings.plan, weight: String(S.settings.weightLbs), maint: String(S.settings.maint), ring: S.settings.ring || 'protein', sleepSrc: S.settings.sleepSrc || 'manual', off: Object.assign({}, S.off), vices: S.vices.map(function (v) { return Object.assign({}, v); }) };
+  UI.gd0 = goalsSnap(UI.gd);
+  return UI.gd;
+}
+function goalsSnap(d) { var g = {}; Object.keys(d.g).forEach(function (k) { g[k] = n(d.g[k]); }); return JSON.stringify([g, d.plan, n(d.weight), n(d.maint), d.ring, d.sleepSrc, Object.keys(d.off).filter(function (k) { return d.off[k]; }).sort(), d.vices.map(function (v) { return [v.id, n(v.days), n(v.max)]; })]); }
+function goalsDirty() { return !!(UI.gd && goalsSnap(UI.gd) !== UI.gd0); }
+function askSaveGoals(target) {
+  openModal({ title: 'Save your changes?', body: '<p style="margin:0">You changed some goals but haven\'t saved them yet.</p>', ok: 'Save and leave', cancel: 'Keep editing', alt: 'Leave without saving',
+    onOk: function () { A.saveGoals(true); UI.goalsLeave = true; location.hash = target; },
+    onAlt: function () { UI.gd = null; UI.goalsLeave = true; location.hash = target; } });
+}
+function goalsMark() { var dirty = goalsDirty(), h = document.getElementById('goalsHint'), b = document.getElementById('goalsSave'); if (h) h.textContent = dirty ? 'Unsaved changes' : 'Tap a number to edit'; if (b) { b.textContent = dirty ? 'Save goals' : 'Saved'; b.disabled = !dirty; } }
 V.goals = function () {
-  var g = UI.goalsDraft || (UI.goalsDraft = Object.assign({}, S.goals));
-  var maint = S.settings.maint, pct = Math.round((n(g.kcal) / maint - 1) * 100), gkg = (n(g.protein) / (S.settings.weightLbs / 2.2046)).toFixed(1);
-  function row(key, label, hint, unit) { return '<label class="row"><div class="grow"><span class="t">' + label + '</span><span class="s">' + hint + '</span></div><input inputmode="decimal" value="' + esc(g[key]) + '" data-in="goal" data-k="' + key + '" style="width:76px;height:40px;border:none;border-radius:10px;background:#F4F4F6;text-align:center;font-size:17px;font-weight:800;outline:none"><span class="small muted" style="width:58px">' + unit + '</span></label>'; }
+  var d = goalsDraft(), g = d.g, maint = n(d.maint) || 2530, wt = n(d.weight) || 165;
+  var pct = Math.round((n(g.kcal) / maint - 1) * 100), gkg = (n(g.protein) / (wt / 2.2046)).toFixed(1), wu = wUnit();
+  var inSt = 'width:76px;height:40px;border:none;border-radius:10px;background:#F4F4F6;text-align:center;font-size:17px;font-weight:800;outline:none';
+  function row(key, label, hint, unit, inAttr) { return '<label class="row"><div class="grow"><span class="t">' + label + '</span><span class="s"' + (key === 'bottle' ? ' id="bottlesHint"' : key === 'protein' ? ' id="gkgHint"' : key === 'kcal' ? ' id="pctHint"' : '') + '>' + hint + '</span></div><input inputmode="decimal" value="' + esc(inAttr ? inAttr.v : g[key]) + '" ' + (inAttr ? inAttr.a : 'data-in="goal" data-k="' + key + '" id="g_' + key + '"') + ' style="' + inSt + '" aria-label="' + label + ' in ' + unit + '"><span class="small muted" style="width:58px">' + unit + '</span></label>'; }
+  function sub(t) { return '<span class="gsub">' + t + '</span>'; }
+  var bottles = (n(g.water) / (n(g.bottle) || 1)).toFixed(1).replace(/\.0$/, '');
+  var healthyOn = HABITS.filter(function (h) { return !d.off[h.key]; }).length;
   var groups = [
-    ['Exercise', '#F2622E', 'Daily ring: any workout', [row('steps', 'Steps', 'Secondary goal, not part of the ring', 'per day'), row('strength', 'Strength days', 'Push, pull and legs at least once', 'per week'), row('cardio', 'Cardio', 'Guideline is 150 to 300', 'min / wk')]],
-    ['Nutrition', '#22A04B', 'Daily ring: protein', [row('kcal', 'Calories', (pct > 0 ? '+' : pct < 0 ? '−' : '') + Math.abs(pct) + '% of maintenance (' + comma(maint) + ')', 'kcal'), row('protein', 'Protein', gkg + ' g per kg at ' + S.settings.weightLbs + ' lbs', 'g'), row('fiber', 'Fiber', 'Aim for 25 g or more', 'g')]],
-    ['Sleep', '#4B47C9', 'Daily ring', [row('sleep', 'Time asleep', 'Read from Whoop', 'hours'), row('window', 'Bed and wake window', 'Keeps your schedule steady', '± min')], 'Today\'s sleep ring reflects how you slept last night, so it fills in each morning once Whoop syncs.'],
-    ['Meditation', '#0FA294', 'Daily ring', [row('med', 'Session', 'Each day', 'min')]],
-    ['Reading', '#2F7FE0', 'Daily ring', [row('read', 'Reading time', 'Each day', 'min')]],
-    ['Journal', '#8B5CF6', 'Daily ring', [row('journal', 'Entries', 'Closes on days you write', 'per week')]],
-    ['Vice · alcohol', '#E5484D', 'Limits, not a goal', [row('nights', 'Drinking nights', 'Resets Monday', 'per week'), row('perNight', 'Drinks per night', 'Standard drinks', 'max')]]
+    ['exercise', 'Exercise', '#F2622E', 'Daily ring: any workout', row('steps', 'Steps', 'Secondary goal, not part of the ring', 'per day') + row('strength', 'Strength days', 'Push, pull and legs at least once', 'per week') + row('cardio', 'Cardio', 'Guideline is 150 to 300', 'min / wk')],
+    ['nutrition', 'Nutrition', '#22A04B', 'ring',
+      '<div style="display:flex;flex-direction:column;gap:8px;padding:12px 0"><span style="font-size:13px;font-weight:700;color:#3A3A40">Weight goal</span><div class="seg" role="radiogroup" aria-label="Weight goal">' + ['bulk', 'recomp', 'diet'].map(function (k) { var on = d.plan === k; return '<button role="radio" aria-checked="' + on + '" class="' + (on ? 'on' : '') + '" data-act="goalsPlan" data-k="' + k + '">' + PLANS[k].label + '</button>'; }).join('') + '</div><span class="small muted" style="line-height:1.45">' + PLANS[d.plan].what + ' Picking one resets calories and protein below.</span></div>' +
+      row('', 'Body weight', 'Changing it updates protein', 'lbs', { v: d.weight, a: 'data-in="setWeight" id="gWeight"' }) + row('', 'Maintenance', 'Changing it updates calories', 'kcal', { v: d.maint, a: 'data-in="setMaint" id="gMaint"' }) +
+      sub('Targets') + row('kcal', 'Calories', (pct > 0 ? '+' : pct < 0 ? '−' : '') + Math.abs(pct) + '% of maintenance (' + comma(maint) + ')', 'kcal') + row('protein', 'Protein', gkg + ' g per kg at ' + wt + ' lbs', 'g') + row('fiber', 'Fiber', 'Aim for 25 g or more', 'g') +
+      sub('Water') + row('water', 'Daily target', 'About 3 L a day from drinks (National Academies)', wu) + row('bottle', 'Your bottle', 'One tap adds a bottle · ' + bottles + ' bottles a day', wu), 'Water is tracked on its own and does not close the ring.'],
+    ['sleep', 'Sleep', '#4B47C9', 'Daily ring',
+      '<div style="display:flex;flex-direction:column;gap:8px;padding:12px 0"><span style="font-size:13px;font-weight:700;color:#3A3A40">How sleep is tracked</span><div class="seg" role="radiogroup" aria-label="How sleep is tracked">' + [['manual', 'Manual'], ['health', 'Apple Health']].map(function (k) { var on = d.sleepSrc === k[0]; return '<button role="radio" aria-checked="' + on + '" class="' + (on ? 'on' : '') + '" data-act="goalsSleep" data-k="' + k[0] + '">' + k[1] + '</button>'; }).join('') + '</div><span class="small muted" style="line-height:1.45">' + (d.sleepSrc === 'manual' ? 'You enter when you fell asleep and woke up each morning on the Sleep page.' : 'The Habit Sync shortcut reads last night\'s sleep from Apple Health (Whoop) each morning.') + '</span></div>' +
+      row('sleep', 'Time asleep', d.sleepSrc === 'manual' ? 'From the times you enter' : 'Read from Whoop', 'hours') + row('window', 'Bed and wake window', 'Keeps your schedule steady', '± min'), 'Today\'s sleep ring reflects last night\'s sleep.'],
+    ['meditation', 'Meditation', '#0FA294', 'Daily ring', row('med', 'Session', 'Each day', 'min')],
+    ['reading', 'Reading', '#2F7FE0', 'Daily ring', row('read', 'Reading time', 'Each day', 'min')],
+    ['journal', 'Journal', '#8B5CF6', 'Daily ring', row('journal', 'Entries', 'Closes on days you write', 'per week')],
+    ['vice', 'Vice', '#E5484D', 'Limits, not a goal', d.vices.map(function (v, i) { // v0.4-17
+      var K = viceKind(v), al = v.kind === 'alcohol';
+      return sub(esc(v.name)) + row('', al ? 'Drinking nights' : 'Days used', 'Resets Monday', 'per week', { v: v.days, a: 'data-in="goalVice" data-k="' + i + '|days"' }) + row('', al ? 'Drinks per night' : (v.kind === 'cigs' ? 'Cigarettes per day' : 'Times per day'), al ? 'Standard drinks' : cap(K.unit) + ' used', 'max', { v: v.max, a: 'data-in="goalVice" data-k="' + i + '|max"' });
+    }).join(''), 'Add or remove vice trackers on the Vice page.']
   ];
-  return '<div class="screen">' + hdr('Goals', 'settings', 'Tap a number to edit') +
-    '<section class="card" style="display:flex;flex-direction:column;gap:10px"><span style="font-size:15px;font-weight:800">Weight goal</span><div class="seg" role="radiogroup" aria-label="Weight goal">' + ['bulk', 'recomp', 'diet'].map(function (k) { var on = (UI.goalsPlan || S.settings.plan) === k; return '<button role="radio" aria-checked="' + on + '" class="' + (on ? 'on' : '') + '" data-act="goalsPlan" data-k="' + k + '">' + PLANS[k].label + '</button>'; }).join('') + '</div><span class="small muted" style="line-height:1.45">' + PLANS[UI.goalsPlan || S.settings.plan].what + ' Picking one resets calories and protein below.</span></section>' +
-    '<section class="card list"><label class="row"><div class="grow"><span class="t">Body weight</span><span class="s">Sets your protein suggestion</span></div><input inputmode="decimal" value="' + S.settings.weightLbs + '" data-in="setWeight" id="gWeight" style="width:76px;height:40px;border:none;border-radius:10px;background:#F4F4F6;text-align:center;font-size:17px;font-weight:800;outline:none"><span class="small muted" style="width:58px">lbs</span></label><label class="row"><div class="grow"><span class="t">Maintenance</span><span class="s">Calories to hold your weight</span></div><input inputmode="numeric" value="' + S.settings.maint + '" data-in="setMaint" id="gMaint" style="width:76px;height:40px;border:none;border-radius:10px;background:#F4F4F6;text-align:center;font-size:17px;font-weight:800;outline:none"><span class="small muted" style="width:58px">kcal</span></label></section>' +
-    groups.map(function (gr) { var vice = gr[0].indexOf('Vice') === 0; return '<section class="card list"><div style="display:flex;justify-content:space-between;align-items:center;padding-top:12px"><span class="lbl" style="font-size:15px;font-weight:800;color:#111113"><span class="dot" style="background:' + gr[1] + '"></span>' + gr[0] + '</span><span class="small" style="font-weight:700;padding:4px 8px;border-radius:8px;background:' + (vice ? '#FDECEC' : '#F4F4F6') + ';color:' + (vice ? '#B3262C' : '#5F5F66') + '">' + gr[2] + '</span></div>' + gr[3].join('') + (gr[4] ? '<p class="note" style="margin:0;padding:2px 0 12px">' + gr[4] + '</p>' : '') + '</section>'; }).join('') +
-    '<p class="note">Defaults come from your research spec. Only the six healthy habits count toward the Today ring; Vice limits are tracked separately.</p></div>' +
-    '<div class="bottom"><button class="btn" data-act="saveGoals">Save goals</button></div>';
+  var dirty = goalsDirty();
+  return '<div class="screen">' + hdr('Goals', 'settings', '<span id="goalsHint">' + (dirty ? 'Unsaved changes' : 'Tap a number to edit') + '</span>') +
+    groups.map(function (gr) {
+      var on = !d.off[gr[0]], vice = gr[0] === 'vice';
+      var tag = gr[3] === 'ring' ? '<button class="gtag" data-act="ringOpen" aria-label="Choose what closes the nutrition ring">Daily ring: ' + { protein: 'protein', plus: '+calorie', minus: '−calorie' }[d.ring] + ' ' + ic('down', '#5F5F66', 12, 2.6) + '</button>' : '<span class="gtag" style="' + (vice ? 'background:#FDECEC;color:#B3262C' : '') + '">' + gr[3] + '</span>';
+      return '<section class="card list"><div style="display:flex;align-items:center;gap:8px;padding:12px 0 ' + (on ? 4 : 12) + 'px"><span class="lbl grow" style="font-size:15px;font-weight:800;color:' + (on ? '#111113' : '#8A8A92') + '"><span class="dot" style="background:' + gr[2] + '"></span>' + gr[1] + '</span>' + (on ? tag : '') + '<button class="toggle' + (on ? ' on' : '') + '" role="switch" aria-checked="' + on + '" aria-label="Track ' + gr[1] + '" data-act="goalsTrack" data-k="' + gr[0] + '"></button></div>' +
+        (on ? gr[4] + (gr[5] ? '<p class="note" style="margin:0;padding:2px 0 12px">' + gr[5] + '</p>' : '') : '<p class="note" style="margin:0;padding:0 0 12px">Not tracked. It leaves Today, Trends and Quick Log. Your history is kept if you turn it back on.</p>') + '</section>';
+    }).join('') +
+    '<p class="note">Defaults come from your research spec. Only healthy habits you track count toward the Today ring; Vice limits are tracked separately. At least one healthy habit stays on.</p></div>' +
+    '<div class="bottom"><button class="btn" id="goalsSave" data-act="saveGoals"' + (dirty ? '' : ' disabled') + '>' + (dirty ? 'Save goals' : 'Saved') + '</button></div>';
 };
 
 /* Version upgrade (v0.2-26): a new version starts fresh so onboarding runs again */
@@ -1127,44 +1288,77 @@ function upReset() {
 }
 
 /* Onboarding */
+// v0.4-01/02/09/13/15/16: welcome, a page per habit, Home Screen, then pick what to track
+var OB_DEF = { strength: '3', cardio: '150', steps: '7000', weight: '165', maint: '2530', water: '100', bottle: '24', sleep: '7', window: '30', med: '10', read: '30', journal: '3',
+  plan: 'recomp', ring: 'protein', sleepSrc: 'manual', 'alcohol.days': '2', 'alcohol.max': '3', 'cigs.days': '1', 'cigs.max': '1', 'weed.days': '1', 'weed.max': '1', 'custom.days': '1', 'custom.max': '1' };
+var OB_KEYS = { 1: ['strength', 'cardio', 'steps'], 2: ['weight', 'maint', 'water', 'bottle', 'plan', 'ring'], 3: ['sleep', 'window', 'sleepSrc'], 4: ['med'], 5: ['read'], 6: ['journal'], 7: ['alcohol.days', 'alcohol.max', 'cigs.days', 'cigs.max', 'weed.days', 'weed.max', 'custom.days', 'custom.max'] };
+var OB_HAB = [null,
+  { key: 'exercise', bg: '#C2480F', icon: 'dumbbell', s1: 'pulse', s2: 'shoe', title: 'Move most days, lift a few', why: 'Adults who get 150 to 300 minutes of cardio a week and lift on 2 or more days live longer and feel better. The ring closes on any day you finish a workout.', cite: 'WHO physical activity guidelines, 2020 · Paluch 2022 (steps)' },
+  { key: 'nutrition', bg: '#1A7F3A', icon: 'bowl', s1: 'leaf', s2: 'water', title: 'Eat for your goal', why: 'Enough protein while you lift builds and keeps muscle, and calories set the direction. Water helps energy and focus.', cite: 'Morton 2018 (protein) · National Academies 2004 (water)' },
+  { key: 'sleep', bg: '#4B47C9', icon: 'moon', s1: 'star', s2: 'bed', title: 'Sleep 7 hours or more', why: 'Regularly sleeping 7 or more hours supports mood, recovery, focus and long-term health. A steady bedtime helps too.', cite: 'AASM and Sleep Research Society consensus (Watson 2015)' },
+  { key: 'meditation', bg: '#0B7D72', icon: 'med', s1: 'wave', s2: 'sun', title: 'A few calm minutes a day', why: 'Regular mindfulness practice eases stress, anxiety and low mood. Ten minutes is a good, doable start.', cite: 'Goyal 2014, JAMA Internal Medicine (meta-analysis)' },
+  { key: 'reading', bg: '#1F63B8', icon: 'book', s1: 'glasses', s2: 'mark', title: 'Read a little every day', why: 'People who read books about 30 minutes a day lived longer than non-readers over 12 years, and reading lowers stress.', cite: 'Bavishi, Slade and Levy 2016, Social Science & Medicine' },
+  { key: 'journal', bg: '#6D3FE0', icon: 'pen', s1: 'heart', s2: 'bulb', title: 'Write it down', why: 'Writing about your thoughts and feelings a few times a week can lift mood and well-being. Prompts help on blank days.', cite: 'Frattaroli 2006, Psychological Bulletin (meta-analysis)' },
+  { key: 'vice', bg: '#B3262C', icon: 'chart', s1: 'drink', s2: 'weed', title: 'Keep an eye on vices', why: 'Vices are limits, not goals, and they stay off the daily ring. Seeing your nights and amounts each week makes it easier to cut back.', cite: 'NIAAA drinking guidance · Lower-Risk Cannabis Use Guidelines 2022' }
+];
+function obv() { if (!UI.obv) { UI.obv = Object.assign({}, OB_DEF, { vices: { alcohol: true }, customName: '', off: {} }); } return UI.obv; }
+function obStepBg() { var st = UI.ob || 0; return st >= 1 && st <= 7 ? OB_HAB[st].bg : ''; }
+function obPlanNote() { var o = obv(), pg = planGoals(o.plan, n(o.weight) || 165, n(o.maint) || 2530); return 'Sets calories to ' + comma(pg.kcal) + ' kcal and protein to ' + pg.protein + ' g.'; }
 V.onboarding = function () {
-  var step = UI.ob || 0, o = UI.obv || (UI.obv = { weight: String(S.settings.weightLbs), maint: String(S.settings.maint) });
-  var dots = '<div style="display:flex;gap:6px;justify-content:center">' + [0, 1, 2, 3, 4].map(function (i) { return '<span style="height:8px;border-radius:4px;width:' + (i === step ? 22 : 8) + 'px;background:' + (i <= step ? '#111113' : '#D9D9DE') + '"></span>'; }).join('') + '</div>';
+  var step = UI.ob || 0, o = obv(), habit = step >= 1 && step <= 7, H = OB_HAB[step];
+  var fg = habit ? '#fff' : '#111113';
+  var dots = '<div style="display:flex;gap:5px" role="img" aria-label="Step ' + (step + 1) + ' of 10">' + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (i) { return '<span style="height:7px;border-radius:4px;width:' + (i === step ? 18 : 7) + 'px;background:' + (i <= step ? fg : (habit ? 'rgba(255,255,255,.35)' : '#D9D9DE')) + '"></span>'; }).join('') + '</div>';
+  var head = '<header style="display:flex;align-items:center;justify-content:space-between;height:44px;flex-shrink:0"><button class="round" data-act="obBack" aria-label="Previous step" style="visibility:' + (step ? 'visible' : 'hidden') + ';' + (habit ? 'background:rgba(255,255,255,.18);box-shadow:none' : '') + '">' + ic('back', fg, 20, 2.4) + '</button>' + dots + '<span style="width:44px"></span></header>';
+  function fld(key, label, hint, unit) { return '<label class="obf"><span class="grow" style="display:flex;flex-direction:column;gap:1px"><span style="font-size:15px;font-weight:700">' + label + '</span><span style="font-size:12px;color:rgba(255,255,255,.78)">' + hint + '</span></span><input inputmode="decimal" value="' + esc(o[key]) + '" data-in="obv" data-k="' + key + '" aria-label="' + label + ' in ' + unit + '"><span class="obu">' + unit + '</span></label>'; }
+  function card(title, fields, note) { return '<div style="display:flex;flex-direction:column;gap:6px">' + (title ? '<span class="obl">' + esc(title) + '</span>' : '') + '<div class="obcard">' + fields.join('') + '</div>' + (note ? '<span class="obn">' + note + '</span>' : '') + '</div>'; }
+  function sg(label, key, list, note, noteId) { return '<div style="display:flex;flex-direction:column;gap:8px"><span class="obl">' + label + '</span><div class="obseg" role="radiogroup" aria-label="' + label + '" style="grid-template-columns:repeat(' + list.length + ',minmax(0,1fr))">' + list.map(function (x) { var on = o[key] === x[0]; return '<button role="radio" aria-checked="' + on + '" class="' + (on ? 'on' : '') + '" data-act="obSet" data-k="' + key + '|' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' + (note ? '<span class="obn"' + (noteId ? ' id="' + noteId + '"' : '') + '>' + note + '</span>' : '') + '</div>'; }
   var body, cta = 'Continue';
   if (step === 0) {
-    var CR = 2 * Math.PI * 66, seg = CR / 6, gap = 14;
-    body = '<div style="display:flex;justify-content:center;padding:30px 0"><svg width="200" height="200" viewBox="0 0 160 160"><g transform="rotate(-90 80 80)">' + HABITS.map(function (h, i) { return '<circle cx="80" cy="80" r="66" fill="none" stroke="' + COLORS[h.key] + '" stroke-width="16" stroke-linecap="round" stroke-dasharray="' + (seg - gap).toFixed(2) + ' ' + (CR - seg + gap).toFixed(2) + '" stroke-dashoffset="' + (-(i * seg) - gap / 2).toFixed(2) + '"/>'; }).join('') + '</g></svg></div>' +
-      '<h1 style="margin:0;font-size:30px;font-weight:800;letter-spacing:-.02em;text-align:center">Six habits, one ring</h1><p style="margin:0;text-align:center;color:#5F5F66;font-size:16px;line-height:1.5">Exercise, nutrition, sleep, meditation, reading and journaling. Close each one every day.</p>';
+    body = '<div style="display:flex;flex-direction:column;align-items:center;gap:22px;padding-top:24px;text-align:center"><svg width="220" height="220" viewBox="0 0 160 160" aria-hidden="true"><g transform="rotate(-90 80 80)" fill="none" stroke-width="18" stroke-linecap="round">' + HABITS.map(function (h, i) { return '<circle cx="80" cy="80" r="62" stroke="' + COLORS[h.key] + '" stroke-dasharray="51 339" stroke-dashoffset="' + (-65 * i) + '"/>'; }).join('') + '</g></svg>' +
+      '<div style="display:flex;flex-direction:column;gap:10px"><h1 style="margin:0;font-size:30px;font-weight:800;letter-spacing:-.02em;line-height:1.15">Six habits to live a happier, healthier, longer life.</h1><p style="margin:0;font-size:16px;color:#5F5F66;line-height:1.5">Exercise, nutrition, sleep, meditation, reading and journaling. We\'ll set each one up in a minute or two.</p></div></div>';
     cta = 'Get started';
-  } else if (step === 1) {
-    body = '<h1 style="margin:0;font-size:28px;font-weight:800">Connect Apple Health</h1><p style="margin:0;color:#5F5F66;font-size:15px;line-height:1.5">Sleep and steps fill in on their own, so you never log them by hand. In this web version, a free iPhone Shortcut sends them over each morning. You can set it up now or later from Settings.</p>' +
-      '<section class="card list">' + [['Sleep', 'Read from Whoop through Apple Health', '#4B47C9'], ['Steps', 'Read from your iPhone', '#F2622E']].map(function (h) { return '<div class="row"><span class="dot" style="width:12px;height:12px;border-radius:6px;background:' + h[2] + '"></span><div class="grow"><span class="t">' + h[0] + '</span><span class="s">' + h[1] + '</span></div></div>'; }).join('') + '</section>' +
-      '<a href="#health" class="btn light" style="flex:0 0 56px">Show me the shortcut steps</a>';
-  } else if (step === 2) { // v0.2-25: weight goal
-    var pk = o.plan || S.settings.plan || 'recomp';
-    body = '<h1 style="margin:0;font-size:28px;font-weight:800">What\'s your goal?</h1><p style="margin:0;color:#5F5F66;font-size:15px;line-height:1.5">This sets your calorie and protein targets. You can change it any time in Settings, then Goals.</p>' +
-      '<div role="radiogroup" aria-label="Weight goal" style="display:flex;flex-direction:column;gap:10px">' + ['bulk', 'recomp', 'diet'].map(function (k) {
-        var p = PLANS[k], on = k === pk;
-        return '<button class="plancard' + (on ? ' on' : '') + '" role="radio" aria-checked="' + on + '" data-act="obPlan" data-k="' + k + '"><span class="pickdot">' + (on ? ic('check', '#fff', 12, 3.4) : '') + '</span><span style="flex:1;display:flex;flex-direction:column;gap:4px;text-align:left"><span style="font-size:17px;font-weight:800">' + p.label + '</span><span class="small" style="color:#5F5F66;line-height:1.45">' + p.what + '</span><span class="small" style="font-weight:700">Calories ' + p.pct + ' vs maintenance · Protein ' + p.gkg.toFixed(1) + ' g/kg</span></span></button>';
-      }).join('') + '</div><p class="note">Protein targets follow sports-nutrition reviews (1.6 to 2.4 g per kg; higher in a deficit to protect muscle).</p>';
-    cta = 'Continue with ' + PLANS[pk].label;
-  } else if (step === 3) {
-    var pg = planGoals(o.plan || 'recomp', n(o.weight), n(o.maint));
-    body = '<h1 style="margin:0;font-size:28px;font-weight:800">Your starting goals</h1><p style="margin:0;color:#5F5F66;font-size:15px;line-height:1.5">Research-backed defaults. Enter your weight and maintenance calories to set nutrition.</p>' +
-      '<div class="grid2"><label class="field" style="background:#fff"><span class="small muted" style="font-weight:600">Body weight · lbs</span><input inputmode="decimal" value="' + esc(o.weight) + '" data-in="ob.weight"></label><label class="field" style="background:#fff"><span class="small muted" style="font-weight:600">Maintenance · kcal</span><input inputmode="numeric" value="' + esc(o.maint) + '" data-in="ob.maint"></label></div>' +
-      '<section class="card list" id="obGoals">' + obGoals(pg.protein, pg.kcal, o.plan || 'recomp') + '</section><p class="note">Not sure of maintenance? About 15 × your weight in lbs is a fair start (' + comma(n(o.weight) * 15) + '). Change any of these later in Settings → Goals.</p>';
-    cta = 'Use these goals';
+  } else if (habit) {
+    var parts = '', wu = wUnit();
+    if (step === 1) parts = card('Your targets', [fld('strength', 'Strength days', 'Push, pull and legs', '/ week'), fld('cardio', 'Cardio', 'Guideline is 150 to 300', 'min / wk'), fld('steps', 'Steps', 'Secondary goal, off the ring', '/ day')]);
+    if (step === 2) parts = sg('Your goal', 'plan', [['bulk', 'Bulk'], ['recomp', 'Recomp'], ['diet', 'Diet']], obPlanNote(), 'obPlanNote') +
+      sg('The daily ring closes on', 'ring', [['protein', 'Protein'], ['plus', '+Calorie'], ['minus', '−Calorie']], o.ring === 'protein' ? 'Hit your protein goal.' : o.ring === 'plus' ? 'Eat at or over your calorie goal. Good for bulking.' : 'Log food and stay at or under your calorie goal. Good for dieting.') +
+      card('You', [fld('weight', 'Body weight', 'Sets protein', 'lbs'), fld('maint', 'Maintenance', 'Calories to hold weight', 'kcal')], 'Not sure of maintenance? About 15 × your weight in lbs is a fair start.') +
+      card('Water', [fld('water', 'Daily target', 'About 3 L from drinks', 'oz'), fld('bottle', 'Your bottle', 'One tap adds a bottle', 'oz')]);
+    if (step === 3) parts = sg('How should sleep be tracked?', 'sleepSrc', [['manual', 'Enter it myself'], ['health', 'Apple Health']], o.sleepSrc === 'manual' ? 'Each morning, enter when you fell asleep and woke up.' : 'A free iPhone Shortcut reads it from Apple Health. Set it up from Settings.') +
+      card('Your targets', [fld('sleep', 'Time asleep', 'Each night', 'hours'), fld('window', 'Bed and wake window', 'Keeps your schedule steady', '± min')]);
+    if (step === 4) parts = card('Your target', [fld('med', 'Session', 'Each day', 'min')]);
+    if (step === 5) parts = card('Your target', [fld('read', 'Reading time', 'Each day', 'min')]);
+    if (step === 6) parts = card('Your target', [fld('journal', 'Entries', 'Each week', '/ week')]);
+    if (step === 7) {
+      var picked = Object.keys(o.vices).filter(function (k) { return o.vices[k]; });
+      parts = '<div style="display:flex;flex-direction:column;gap:8px"><span class="obl">What do you want to track? Up to 3.</span><div class="grid4" style="gap:8px">' + [['alcohol', 'Alcohol', 'drink'], ['cigs', 'Cigarettes', 'cigs'], ['weed', 'Weed', 'weed'], ['custom', 'Your own', 'tag']].map(function (x) {
+        var on = !!o.vices[x[0]], full = !on && picked.length >= MAX_VICES;
+        return '<button role="checkbox" aria-checked="' + on + '" class="obvice' + (on ? ' on' : '') + '" style="opacity:' + (full ? .45 : 1) + '" data-act="obVice" data-k="' + x[0] + '">' + ic(x[2], on ? '#B3262C' : '#fff', 22, 2.2) + '<span>' + x[1] + '</span></button>';
+      }).join('') + '</div>' + (o.vices.custom ? '<label class="obcard" style="padding:8px 14px;gap:2px"><span style="font-size:12px;font-weight:600;color:rgba(255,255,255,.8)">Name your own</span><input data-in="obCustom" value="' + esc(o.customName) + '" placeholder="e.g. Vaping" maxlength="20" class="obname"></label>' : '') + '</div>';
+      if (o.vices.alcohol) parts += card('Alcohol', [fld('alcohol.days', 'Drinking nights', 'Resets Monday', '/ week'), fld('alcohol.max', 'Drinks per night', 'Standard drinks', 'max')]);
+      if (o.vices.cigs) parts += card('Cigarettes', [fld('cigs.days', 'Days smoked', 'Resets Monday', '/ week'), fld('cigs.max', 'Per day', 'Cigarettes', 'max')], 'No amount of smoking is risk-free (US Surgeon General, 2020). Start with a limit you can cut down from.');
+      if (o.vices.weed) parts += card('Weed', [fld('weed.days', 'Days used', 'Resets Monday', '/ week'), fld('weed.max', 'Per day', 'Times used', 'max')], 'Lower-Risk Cannabis Use Guidelines (Fischer 2022): no more than one day a week.');
+      if (o.vices.custom) parts += card((o.customName || '').trim() || 'Your own', [fld('custom.days', 'Days used', 'Resets Monday', '/ week'), fld('custom.max', 'Per day', 'Times used', 'max')]);
+      if (!picked.length) parts += '<span class="obn">Pick none to skip vice tracking. You can add trackers later on the Vice page.</span>';
+    }
+    body = '<div style="display:flex;flex-direction:column;gap:18px;color:#fff"><div aria-hidden="true" class="obhero"><span class="c1"></span><span class="c2"></span><span class="sd1">' + ic(H.s1, '#fff', 20, 2.2) + '</span><span class="sd2">' + ic(H.s2, '#fff', 22, 2.2) + '</span><span class="ctr">' + ic(H.icon, H.bg, 40, 2.2) + '</span></div>' +
+      '<div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:12px;font-weight:800;letter-spacing:.08em;color:rgba(255,255,255,.8)">HABIT ' + step + ' OF 7 · ' + HABITS.concat([{ key: 'vice', label: 'Vice' }]).filter(function (h) { return h.key === H.key; })[0].label.toUpperCase() + '</span><h1 style="margin:0;font-size:28px;font-weight:800;letter-spacing:-.02em;line-height:1.15">' + H.title + '</h1><p style="margin:0;font-size:15px;line-height:1.5;color:rgba(255,255,255,.92)">' + H.why + '</p><span style="font-size:11px;color:rgba(255,255,255,.7)">' + H.cite + '</span></div>' + parts + '</div>';
+  } else if (step === 8) {
+    body = '<div style="display:flex;flex-direction:column;gap:16px"><h1 style="margin:0;font-size:28px;font-weight:800;letter-spacing:-.02em">Put it on your Home Screen</h1><p style="margin:0;color:#5F5F66;font-size:15px;line-height:1.5">So it opens like an app:</p><section class="card" style="font-size:15px;line-height:1.7"><ol style="margin:0;padding-left:20px"><li>Tap the <b>Share</b> button in Safari.</li><li>Tap <b>Add to Home Screen</b>.</li><li>Turn <b>Open as Web App</b> off, so the Apple Health shortcut and the app share data.</li><li>Tap <b>Add</b>.</li></ol></section></div>';
   } else {
-    body = '<h1 style="margin:0;font-size:28px;font-weight:800">Put it on your Home Screen</h1><p style="margin:0;color:#5F5F66;font-size:15px;line-height:1.5">So it opens like an app:</p><section class="card" style="font-size:15px;line-height:1.6"><ol style="margin:0;padding-left:20px"><li>Tap the <b>Share</b> button in Safari.</li><li>Tap <b>Add to Home Screen</b>.</li><li>Turn <b>Open as Web App</b> off, so the Apple Health shortcut and the app share the same data.</li><li>Tap <b>Add</b>.</li></ol></section>';
+    var list = [['exercise', 'Exercise', 'Workouts, cardio and steps', '#F2622E', '#FDE3D8', 'dumbbell'], ['nutrition', 'Nutrition', 'Food, protein and water', '#1F8F43', '#DDF2E3', 'bowl'], ['sleep', 'Sleep', 'Hours and schedule', '#4B47C9', '#E4E3F8', 'moon'], ['meditation', 'Meditation', 'Daily sessions', '#0C8A7E', '#D5F1EE', 'med'], ['reading', 'Reading', 'Time and books', '#2F7FE0', '#DCE9FB', 'book'], ['journal', 'Journal', 'Entries and prompts', '#8B5CF6', '#EBE3FD', 'pen'], ['vice', 'Vice', 'Limits, not a daily goal', '#D93C42', '#FBE1E2', 'drink']];
+    var healthyOn = list.filter(function (x) { return x[0] !== 'vice' && !o.off[x[0]]; }).length;
+    body = '<div style="display:flex;flex-direction:column;gap:14px"><div style="display:flex;flex-direction:column;gap:8px"><h1 style="margin:0;font-size:28px;font-weight:800;letter-spacing:-.02em">Which habits will you track?</h1><p style="margin:0;font-size:15px;color:#5F5F66;line-height:1.5">We recommend starting with all of them. Turn off any you don\'t want. You can change this later in Settings, then Goals, and your history is kept.</p></div>' +
+      '<section class="card list" style="padding:4px 16px">' + list.map(function (x) {
+        var on = !o.off[x[0]];
+        return '<div class="row"><span style="width:36px;height:36px;border-radius:12px;background:' + x[4] + ';display:flex;align-items:center;justify-content:center;flex-shrink:0">' + ic(x[5], x[3], 20, 2.2) + '</span><div class="grow"><span class="t" style="color:' + (on ? '#111113' : '#8A8A92') + '">' + x[1] + '</span><span class="s">' + x[2] + '</span></div><button class="toggle' + (on ? ' on' : '') + '" role="switch" aria-checked="' + on + '" aria-label="Track ' + x[1] + '" data-act="obTrack" data-k="' + x[0] + '"></button></div>';
+      }).join('') + '</section><p class="note" style="margin:0 4px">' + (healthyOn + (o.off.vice ? 0 : 1)) + ' of 7 on. At least one healthy habit stays on.</p></div>';
     cta = 'Go to Today';
   }
   var anim = UI.obAnim; UI.obAnim = false; // v0.3-01: steps slide in instead of jumping
-  return '<div class="screen" style="gap:18px">' + dots + '<div class="obstep' + (anim ? ' obin' : '') + '">' + body + '</div></div><div class="bottom" style="flex-direction:column"><button class="btn" data-act="obNext" style="flex:0 0 56px">' + cta + '</button>' + (step === 1 ? '<button class="small muted" style="font-weight:700;padding:6px" data-act="obSkip">Not now</button>' : '') + '</div>';
+  var bg = habit ? H.bg : '#F4F4F6';
+  return '<div class="screen" style="gap:18px;padding-bottom:' + (habit ? 190 : 140) + 'px;color:' + fg + '">' + head + '<div class="obstep' + (anim ? ' obin' : '') + '">' + body + '</div></div><div class="bottom" style="flex-direction:column;gap:4px;background:linear-gradient(to top,' + bg + ' 75%,' + bg + '00)"><button class="btn" data-act="obNext" style="flex:0 0 56px;' + (habit ? 'background:#fff;color:' + H.bg : '') + '">' + cta + '</button>' + (habit ? '<button class="obskip" data-act="obSkip">Skip, use the defaults</button>' : '') + '</div>';
 };
-function obGoals(protein, kcal, plan) {
-  var p = PLANS[plan || 'recomp'];
-  return [['Steps', '7,000 / day'], ['Goal', p.label], ['Protein', protein + ' g (' + p.gkg.toFixed(1) + ' g/kg)'], ['Calories', comma(kcal) + ' kcal (' + p.pct + ')'], ['Sleep', '7 h or more'], ['Meditation', '10 min / day'], ['Reading', '30 min / day'], ['Journal', '3 entries / week'], ['Alcohol', '2 nights, 3 drinks max']].map(function (g) { return '<div class="row" style="min-height:44px"><span class="grow t" style="font-weight:600">' + g[0] + '</span><span style="font-weight:800">' + g[1] + '</span></div>'; }).join('');
-}
 
 /* ---------- router & render ---------- */
 var route = { name: 'today', params: {}, arg: null }, lastRendered = null, lastName = null;
@@ -1184,7 +1378,7 @@ function render() {
   if (!fn) fn = V.today;
   var y = window.scrollY, same = lastRendered === location.hash;
   var prevName = lastName;
-  var pair = function (a, b) { return (a === 'today' && b === 'log') || (a === 'trends' && b === 'log') || (a === 'exercise' && b === 'preview') || (a === 'log' && b === 'preview') || (a === 'reading' && b === 'reading-week'); };
+  var pair = function (a, b) { return (a === 'today' && b === 'log') || (a === 'trends' && b === 'log') || (a === 'exercise' && b === 'preview') || (a === 'log' && b === 'preview') || (a === 'reading' && b === 'reading-week') || (a === 'nutrition' && b === 'water') || (a === 'vice' && b === 'vice-add'); };
   var keepPage = !same && (pair(prevName, r.name) || pair(r.name, prevName));
   lastRendered = location.hash; lastName = r.name;
   document.body.classList.toggle('static', same || !!UI.sheetClosed);
@@ -1192,25 +1386,34 @@ function render() {
   UI.sheetClosed = false;
   app.innerHTML = fn(r.params);
   if (UI.keepScroll) { window.scrollTo(0, y); UI.keepScroll = false; }
-  document.body.style.background = r.name === 'meditate' ? '#0E2B28' : r.name === 'cardio' ? '#E9C3A8' : '';
+  document.body.style.background = r.name === 'meditate' ? '#0E2B28' : r.name === 'cardio' ? '#E9C3A8' : r.name === 'onboarding' ? obStepBg() : '';
   if (r.name === 'meditate') keepAwake(true);
   bindSwipes(); bindRowSwipes();
 }
 function rerender() { UI.keepScroll = true; render(); }
 window.addEventListener('hashchange', function () {
   var prev = route.name;
+  if (prev === 'goals' && goalsDirty() && !UI.goalsLeave) { // v0.4-18: ask before dropping unsaved goals
+    var target = location.hash;
+    history.replaceState(null, '', '#goals');
+    askSaveGoals(target);
+    return;
+  }
+  UI.goalsLeave = false;
   route = parseHash();
   if (prev === 'meditate' && route.name !== 'meditate' && med) { stopSound(); keepAwake(false); med = null; }
   if (prev === 'food' && route.name !== 'food' && route.name !== 'food-new') { UI.cart = []; UI.q = ''; UI.results = null; UI.scanOpened = false; UI.logTime = null; }
   if (route.name !== 'food') UI.scanOpened = false;
-  if (prev === 'goals') { UI.goalsDraft = null; UI.goalsPlan = null; }
+  if (prev === 'goals') UI.gd = null;
+  if (prev === 'sleep') { UI.sleepEdit = false; UI.sleepDraft = null; }
   if (prev === 'workout') { UI.renaming = false; UI.renameDraft = null; UI.exRen = null; UI.exRenDraft = null; }
   if (prev === 'reading-session' && S.activeRead && !S.activeRead.started) { S.activeRead = null; save(); }
   if (prev === 'trends' && route.name !== 'trends' && route.name !== 'log') UI.trOff = 0; // v0.3-10: the goal filter is kept now
   if (route.name === 'log' && route.params.from === 'trends') UI.logFrom = 'trends'; // v0.3-07
   if (route.name === 'today' || route.name === 'trends') UI.logFrom = null;
   if (prev === 'exercise' && route.name !== 'preview') UI.exCalOff = 0;
-  if (prev === 'vice') UI.viceCalOff = 0;
+  if ((prev === 'vice' || prev === 'vice-add') && route.name !== 'vice' && route.name !== 'vice-add') { UI.viceCalOff = 0; UI.viceSel = null; } // v0.4-06: back to today
+  if (prev === 'vice-add') UI.viceAdd = null;
   if (prev === 'library' && route.name !== 'book') UI.libStatus = null;
   if (prev === 'reading') UI.addingBook = false;
   if (UI.modal) { UI.modal = null; drawModal(); }
@@ -1235,7 +1438,7 @@ setInterval(function () {
 /* ---------- actions ---------- */
 var A = {};
 A.upReset = upReset;
-function sheetDest() { return route.name === 'preview' ? (fromLog() ? 'log' : 'exercise') : route.name === 'reading-week' ? 'reading' : (route.name === 'log' && UI.logFrom === 'trends') ? 'trends' : ''; }
+function sheetDest() { return route.name === 'preview' ? (fromLog() ? 'log' : 'exercise') : route.name === 'reading-week' ? 'reading' : route.name === 'water' ? 'nutrition' : route.name === 'vice-add' ? 'vice' : (route.name === 'log' && UI.logFrom === 'trends') ? 'trends' : ''; }
 A.closeSheet = function () { // v0.2-03: slide the sheet down before leaving
   var dest = sheetDest();
   var back = document.querySelector('.sheet-back');
@@ -1246,14 +1449,17 @@ A.closeSheet = function () { // v0.2-03: slide the sheet down before leaving
 A.calRange = function (k) { var p = k.split('|'), key = p[0] === 'ex' ? 'exCal' : 'viceCal'; UI[key] = p[1]; UI[key + 'Off'] = 0; rerender(); };
 A.calPrev = function (w) { var key = (w === 'ex' ? 'exCal' : 'viceCal') + 'Off'; UI[key] = (UI[key] || 0) - 1; rerender(); };
 A.calNext = function (w) { var key = (w === 'ex' ? 'exCal' : 'viceCal') + 'Off'; if ((UI[key] || 0) < 0) { UI[key]++; rerender(); } };
-A.drinkAdd = function () { var d = day(); d.drinks = (d.drinks || 0) + 1; save(); rerender(); };
-A.drinkSub = function () { var d = day(); d.drinks = Math.max(0, (d.drinks || 0) - 1); save(); rerender(); };
+A.viceAdd = function (id) { var tk = todayKey(); setViceCount(tk, id, viceCount(tk, id) + 1); save(); rerender(); }; // v0.4-20
+A.viceSub = function (id) { var tk = todayKey(); setViceCount(tk, id, viceCount(tk, id) - 1); save(); rerender(); };
+function addWater(oz) { var d = day(); d.water = Math.max(0, Math.round((n(d.water) + oz) * 10) / 10); save(); } // v0.4-10/11
+A.waterAdd = function () { addWater(n(S.goals.bottle) || 24); rerender(); };
+A.waterSub = function () { addWater(-(n(S.goals.bottle) || 24)); rerender(); };
 A.range = function (k) { UI.range = k; UI.trOff = 0; rerender(); };
 A.trPrev = function () { UI.trOff = (UI.trOff || 0) - 1; rerender(); };
 A.trNext = function () { if ((UI.trOff || 0) < 0) { UI.trOff++; rerender(); } };
 A.trToggle = function (k) { // keep at least one goal in the rings
   var h = S.trHide || (S.trHide = {}), nx = Object.assign({}, h); nx[k] = !h[k];
-  if (!HABITS.filter(function (x) { return !nx[x.key]; }).length) { toast('Keep at least one goal on'); return; }
+  if (!activeHabits().filter(function (x) { return !nx[x.key]; }).length) { toast('Keep at least one goal on'); return; }
   S.trHide = nx; save(); rerender();
 };
 A.delFood = function (id) { var d = day(); d.foods = d.foods.filter(function (f) { return f.id !== id; }); save(); rerender(); };
@@ -1333,7 +1539,8 @@ A.finishWorkout = function () {
   var mins = Math.round((Date.now() - a.start) / 60000);
   var ex = a.ex.map(function (e) { return { name: e.name, sets: e.sets.filter(function (s) { return s.done; }) }; }).filter(function (e) { return e.sets.length; });
   var d = day(); d.workouts = d.workouts.filter(function (w) { return !(w.kind === a.kind && w.quick); });
-  d.workouts.push({ id: a.id || uid(), kind: a.kind, min: mins, t: Date.now(), ex: ex });
+  var planned = sum(a.ex, function (e) { return e.sets.length; }); // v0.4-03: sets done out of sets available
+  d.workouts.push({ id: a.id || uid(), kind: a.kind, min: mins, t: Date.now(), ex: ex, planned: planned });
   S.lastLift[a.kind] = a.ex.map(function (e) { return { name: e.name, raise: !!e.raise, sets: e.sets.map(function (s) { return { w: s.w, r: s.r }; }) }; });
   S.active = null; save(); toast(liftName(a.kind) + ' saved · ' + done + ' sets'); go(fromLog() ? 'log' : 'exercise');
 };
@@ -1343,11 +1550,13 @@ function drawModal() {
   var old = document.getElementById('modal'); if (old) old.remove();
   var m = UI.modal; if (!m) return;
   var el = document.createElement('div'); el.id = 'modal'; el.className = 'modal-back';
-  el.innerHTML = '<section class="modal" role="alertdialog" aria-modal="true" aria-label="' + esc(m.title) + '"><h2>' + esc(m.title) + '</h2><div class="mbody">' + m.body + '</div><div class="mbtns"><button class="btn light" data-act="modalCancel">' + esc(m.cancel || 'Cancel') + '</button><button class="btn" style="' + (m.danger ? 'background:#C62F35' : '') + '" data-act="modalOk">' + esc(m.ok || 'OK') + '</button></div></section>';
+  el.innerHTML = '<section class="modal" role="alertdialog" aria-modal="true" aria-label="' + esc(m.title) + '"><h2>' + esc(m.title) + '</h2><div class="mbody">' + m.body + '</div><div class="mbtns"><button class="btn light" data-act="modalCancel">' + esc(m.cancel || 'Cancel') + '</button><button class="btn" style="' + (m.danger ? 'background:#C62F35' : '') + '" data-act="modalOk">' + esc(m.ok || 'OK') + '</button></div>' + (m.alt ? '<button class="btn light" style="flex:none;box-shadow:none;color:' + (m.altDanger ? '#B3262C' : '#111113') + '" data-act="modalAlt">' + esc(m.alt) + '</button>' : '') + '</section>';
+  var f = el.querySelector('input'); if (f) setTimeout(function () { f.focus(); f.select && f.select(); }, 30);
   document.body.appendChild(el);
 }
 A.modalCancel = function () { var m = UI.modal; UI.modal = null; drawModal(); if (m && m.onCancel) m.onCancel(); };
-A.modalOk = function () { var m = UI.modal; UI.modal = null; drawModal(); if (m && m.onOk) m.onOk(); };
+A.modalOk = function () { var m = UI.modal; if (m && m.check && !m.check()) return; UI.modal = null; drawModal(); if (m && m.onOk) m.onOk(); };
+A.modalAlt = function () { var m = UI.modal; UI.modal = null; drawModal(); if (m && m.onAlt) m.onAlt(); };
 function confirmTap(key, msg) { if (pending[key] && Date.now() - pending[key] < 4000) { pending[key] = 0; return true; } pending[key] = Date.now(); toast(msg); return false; }
 A.cardioType = function (t) { if (S.activeCardio) { toast('Type is set once a session starts'); return; } UI.cardioType = t; rerender(); }; // v0.3-29
 A.cardioStart = function (noRender) { S.activeCardio = { start: Date.now(), pausedTotal: 0, pausedAt: null, type: UI.cardioType || 'Run' }; save(); if (noRender !== true) rerender(); };
@@ -1409,9 +1618,7 @@ A.readPause = function () {
 };
 A.readSave = function () {
   var r = S.activeRead, secs = readElapsed(r), tk = todayKey(), finished = [];
-  if (secs < 60) { // v0.2-17: under a minute saves nothing, page numbers included
-    S.activeRead = null; save(); toast('Under a minute, not saved'); go(fromLog() ? 'log' : 'reading'); return;
-  }
+  // v0.4-24: short sessions are saved too (the v0.2-17 one-minute rule is gone)
   readSwitch(r, null);
   var ids = r.touched.length ? r.touched : [null];
   ids.forEach(function (id) {
@@ -1419,14 +1626,14 @@ A.readSave = function () {
     var ms = id ? (r.acc[id] || 0) : secs * 1000;
     if (ids.length === 1) ms = secs * 1000;
     var mins = Math.round(ms / 6000) / 10;
-    if (mins > 0) day(tk).reading.push({ min: mins, t: Date.now(), book: id });
+    day(tk).reading.push({ min: mins, t: Date.now(), book: id });
     if (b) {
       if (r.pages[id]) b.page = Math.min(n(r.pages[id]), b.pages || Infinity);
       if (r.fin[id]) { b.finishedAt = Date.now(); if (b.pages) b.page = b.pages; finished.push(b); S.currentBooks = S.currentBooks.filter(function (x) { return x !== id; }); }
     }
   });
   S.activeRead = null; save();
-  toast(Math.round(secs / 60) + ' min reading saved' + (finished.length ? ' · ' + finished.length + ' book' + (finished.length > 1 ? 's' : '') + ' finished' : ''));
+  toast((secs < 60 ? 'Under a minute of' : Math.round(secs / 60) + ' min') + ' reading saved' + (finished.length ? ' · ' + finished.length + ' book' + (finished.length > 1 ? 's' : '') + ' finished' : ''));
   go(finished.length === 1 ? 'book?id=' + finished[0].id : (fromLog() ? 'log' : 'reading'));
 };
 A.libYear = function (y) { UI.libYear = y; rerender(); };
@@ -1441,7 +1648,26 @@ A.medPause = function () {
   rerender();
 };
 A.medEnd = function () { finishMed(true); };
-A.drink = function (k) { var d = day(); d.drinks = Math.max(0, (d.drinks || 0) + +k); save(); rerender(); };
+A.viceTab = function (id) { if (UI.held) { UI.held = false; return; } UI.viceTab = id; UI.viceSel = null; rerender(); };
+A.viceDay = function (k) { UI.viceSel = k === todayKey() ? null : k; rerender(); };
+A.viceToday = function () { UI.viceSel = null; rerender(); };
+A.viceStep = function (k) { var v = curVice(), sel = UI.viceSel || todayKey(); setViceCount(sel, v.id, Math.min(30, viceCount(sel, v.id) + +k)); save(); rerender(); };
+A.vicePick = function (k) { UI.viceAdd.pick = k; rerender(); };
+A.viceAddOk = function () {
+  var a = UI.viceAdd; if (!a || !a.pick || S.vices.length >= MAX_VICES) return;
+  var nm = a.pick === 'cigs' ? 'Cigarettes' : a.pick === 'weed' ? 'Weed' : (a.name || '').trim().slice(0, 20); if (!nm) return;
+  var v = { id: a.pick === 'custom' ? 'c' + uid() : a.pick, kind: a.pick, name: nm, days: 1, max: 1 };
+  S.vices.push(v); save(); UI.viceAdd = null; UI.viceTab = v.id; UI.viceSel = null; toast(nm + ' added'); go('vice');
+};
+A.viceHold = function (id) { // v0.4-07: press and hold a tab to rename or remove it
+  var v = S.vices.filter(function (x) { return x.id === id; })[0]; if (!v) return;
+  var only = S.vices.length === 1;
+  openModal({ title: 'Edit ' + v.name, body: '<label class="field"><span class="small muted" style="font-weight:600">Name</span><input data-in="viceRename" value="' + esc(v.name) + '" maxlength="20" style="font-size:18px;font-weight:700"></label>' + (only ? '<p class="small muted" style="margin:0">This is your only tracker. To stop tracking vices, turn Vice off in Goals.</p>' : '<p class="small muted" style="margin:0">Removing a tracker takes it off Vice, Today, Trends and Quick Log.</p>'),
+    cancel: 'Cancel', ok: 'Save', alt: only ? '' : 'Remove tracker', altDanger: true,
+    onOk: function () { var nm = (UI.renameVal || v.name).trim(); if (nm) { v.name = nm.slice(0, 20); save(); rerender(); } },
+    onAlt: function () { openModal({ title: 'Remove ' + v.name + '?', body: '<p style="margin:0">It leaves Vice, Today, Trends and Quick Log. What you logged stays saved on this phone.</p>', ok: 'Remove', danger: true, onOk: function () { S.vices = S.vices.filter(function (x) { return x !== v; }); if (UI.viceTab === v.id) UI.viceTab = null; save(); toast(v.name + ' removed'); rerender(); } }); } });
+  UI.renameVal = v.name;
+};
 A.vacToggle = function () { // v0.2-24
   if (S.vacation.on) { S.vacation.on = false; save(); rerender(); toast('Vacation mode off. Welcome back'); return; }
   openModal({ title: 'Turn on vacation mode?', body: '<ul><li>Every day it\'s on shows as a vacation day in Trends.</li><li>Vacation days don\'t count against your hit rates and don\'t break your streak.</li><li>You can still log anything you like.</li></ul>', cancel: 'Not now', ok: 'Turn on',
@@ -1449,37 +1675,86 @@ A.vacToggle = function () { // v0.2-24
 };
 A.unitW = function (k) { S.settings.units.weight = k; save(); rerender(); };
 A.unitD = function (k) { S.settings.units.dist = k; save(); rerender(); };
-A.goalsPlan = function (k) {
-  UI.goalsPlan = k; var pg = planGoals(k, S.settings.weightLbs, S.settings.maint);
-  UI.goalsDraft.kcal = pg.kcal; UI.goalsDraft.protein = pg.protein; rerender();
+A.sleepSave = function () { var sd = UI.sleepDraft || lastSleepTimes(), min = sleepDur(sd.bed, sd.wake); if (!min) { toast('Check the times'); return; } day().sleep = { min: min, bed: sd.bed, wake: sd.wake, manual: true }; save(); UI.sleepEdit = false; toast('Sleep saved · ' + fmtDur(min)); rerender(); };
+A.sleepEdit = function () { UI.sleepEdit = true; UI.sleepDraft = lastSleepTimes(); rerender(); };
+A.editRead = function (k) { // v0.4-23
+  var p = k.split('|'), d = peek(p[0]), r = d && d.reading[+p[1]]; if (!r) return;
+  UI.readEditVal = String(Math.round(n(r.min)));
+  openModal({ title: 'Edit time', body: '<label class="field"><span class="small muted" style="font-weight:600">Minutes read</span><input type="number" inputmode="numeric" min="0" max="1440" value="' + UI.readEditVal + '" data-in="readEdit"></label>', ok: 'Save',
+    check: function () { var v = n(UI.readEditVal); if (v < 0 || v > 1440 || String(UI.readEditVal).trim() === '') { toast('Enter 0 to 1440 minutes'); return false; } return true; },
+    onOk: function () { r.min = Math.round(n(UI.readEditVal)); save(); toast('Time updated'); rerender(); } });
 };
-A.saveGoals = function () {
-  if (UI.goalsPlan) { S.settings.plan = UI.goalsPlan; UI.goalsPlan = null; }
-  var g = UI.goalsDraft; Object.keys(g).forEach(function (k) { S.goals[k] = n(g[k]); });
-  UI.goalsDraft = null; save(); toast('Goals saved'); go('settings');
+A.unitWater = function (k) { S.settings.units.water = k; save(); rerender(); }; // v0.4-22
+A.goalsPlan = function (k) {
+  var d = goalsDraft(); d.plan = k; var pg = planGoals(k, n(d.weight) || 165, n(d.maint) || 2530);
+  d.g.kcal = pg.kcal; d.g.protein = pg.protein; rerender();
+};
+A.goalsSleep = function (k) { goalsDraft().sleepSrc = k; rerender(); };
+A.goalsTrack = function (k) { // v0.4-16
+  var d = goalsDraft(), on = !d.off[k];
+  if (on && k !== 'vice' && HABITS.filter(function (h) { return !d.off[h.key]; }).length <= 1) { toast('Keep at least one healthy habit on'); return; }
+  d.off[k] = on; if (!on) delete d.off[k]; rerender();
+};
+A.ringOpen = function () { // v0.4-19
+  var d = goalsDraft(); UI.ringTmp = d.ring;
+  openModal({ title: 'Nutrition daily ring', body: ringOptsHtml(), ok: 'Done', onOk: function () { d.ring = UI.ringTmp; rerender(); } });
+};
+function ringOptsHtml() {
+  var d = goalsDraft();
+  return '<p class="small muted" style="margin:0 0 4px;line-height:1.45">Pick what closes the Nutrition ring on Today and Trends. Your targets stay the same.</p><div role="radiogroup" style="display:flex;flex-direction:column;gap:8px">' + [
+    ['protein', 'Protein', 'Closes when you reach your protein goal (' + esc(d.g.protein) + ' g).'],
+    ['plus', '+Calorie', 'Closes when you eat at or over your calorie goal (' + esc(d.g.kcal) + ' kcal). Good for bulking.'],
+    ['minus', '−Calorie', 'Stays closed while you log at least one food and stay at or under your calorie goal (' + esc(d.g.kcal) + ' kcal). Good for dieting.']
+  ].map(function (o) { var on = UI.ringTmp === o[0]; return '<button role="radio" aria-checked="' + on + '" class="ringopt' + (on ? ' on' : '') + '" data-act="ringPick" data-k="' + o[0] + '"><span class="rdot"></span><span style="display:flex;flex-direction:column;gap:2px;text-align:left"><b style="font-size:15px">' + o[1] + '</b><span class="small muted" style="line-height:1.4">' + o[2] + '</span></span></button>'; }).join('') + '</div>';
+}
+A.ringPick = function (k) { UI.ringTmp = k; var b = document.querySelector('#modal .mbody'); if (b) b.innerHTML = ringOptsHtml(); };
+A.saveGoals = function (stay) {
+  var d = goalsDraft(); if (!goalsDirty() && stay !== true) { go('settings'); return; }
+  Object.keys(d.g).forEach(function (k) { S.goals[k] = n(d.g[k]); });
+  if (wUnit() === 'ml') { S.goals.water = Math.round(n(d.g.water) / OZ_ML); S.goals.bottle = Math.round(n(d.g.bottle) / OZ_ML * 10) / 10; }
+  S.settings.plan = d.plan; if (n(d.weight)) S.settings.weightLbs = n(d.weight); if (n(d.maint)) S.settings.maint = n(d.maint);
+  S.settings.ring = d.ring; S.settings.sleepSrc = d.sleepSrc; S.off = Object.assign({}, d.off);
+  d.vices.forEach(function (v) { var o = S.vices.filter(function (x) { return x.id === v.id; })[0]; if (o) { o.days = Math.max(0, Math.round(n(v.days))); o.max = Math.max(0, Math.round(n(v.max))); } });
+  UI.gd = null; save(); toast('Goals saved'); if (stay !== true) go('settings');
 };
 A.obNext = function () {
   var step = UI.ob || 0;
-  if (step === 2) { UI.obv.plan = UI.obv.plan || S.settings.plan || 'recomp'; }
-  if (step === 3) {
-    var o = UI.obv; S.settings.weightLbs = n(o.weight) || 165; S.settings.maint = n(o.maint) || 2530; S.settings.plan = o.plan || 'recomp';
-    var pg = planGoals(S.settings.plan, S.settings.weightLbs, S.settings.maint); S.goals.protein = pg.protein; S.goals.kcal = pg.kcal; save();
-  }
-  if (step >= 4) { S.onboarded = true; UI.ob = 0; save(); go(''); return; }
+  if (step === 7) { var o = obv(); if (o.vices.custom && !(o.customName || '').trim()) { toast('Name your own vice, or untick it'); return; } }
+  if (step >= 9) { obFinish(); return; }
   UI.ob = step + 1; obStep();
 };
+A.obBack = function () { if ((UI.ob || 0) > 0) { UI.ob--; obStep(); } };
+A.obSkip = function () { var o = obv(), st = UI.ob || 0; (OB_KEYS[st] || []).forEach(function (k) { o[k] = OB_DEF[k]; }); if (st === 7) { o.vices = { alcohol: true }; o.customName = ''; } UI.ob = st + 1; obStep(); };
+A.obSet = function (k) { var p = k.split('|'); obv()[p[0]] = p[1]; rerender(); };
+A.obVice = function (k) { var o = obv(), on = !!o.vices[k], cnt = Object.keys(o.vices).filter(function (x) { return o.vices[x]; }).length; if (!on && cnt >= MAX_VICES) { toast('Up to 3 vices'); return; } o.vices[k] = !on; rerender(); };
+A.obTrack = function (k) { var o = obv(), on = !o.off[k]; if (on && k !== 'vice' && HABITS.filter(function (h) { return !o.off[h.key]; }).length <= 1) { toast('Keep at least one healthy habit on'); return; } if (on) o.off[k] = true; else delete o.off[k]; rerender(); };
+function obFinish() {
+  var o = obv(), g = S.goals;
+  ['strength', 'cardio', 'steps', 'sleep', 'window', 'med', 'read', 'journal'].forEach(function (k) { if (n(o[k]) || o[k] === '0') g[k] = n(o[k]); });
+  S.settings.weightLbs = n(o.weight) || 165; S.settings.maint = n(o.maint) || 2530; S.settings.plan = o.plan; S.settings.ring = o.ring; S.settings.sleepSrc = o.sleepSrc;
+  var pg = planGoals(o.plan, S.settings.weightLbs, S.settings.maint); g.protein = pg.protein; g.kcal = pg.kcal;
+  var wm = wUnit() === 'ml' ? 1 / OZ_ML : 1; g.water = Math.round((n(o.water) || 100) * wm); g.bottle = Math.round((n(o.bottle) || 24) * wm * 10) / 10;
+  var vs = [];
+  ['alcohol', 'cigs', 'weed', 'custom'].forEach(function (k) {
+    if (!o.vices[k]) return;
+    var nm = k === 'custom' ? (o.customName || '').trim().slice(0, 20) : VICE_KINDS[k].name; if (!nm) return;
+    var old = S.vices.filter(function (v) { return v.kind === k && (k !== 'custom' || v.name === nm); })[0];
+    vs.push({ id: old ? old.id : (k === 'custom' ? 'c' + uid() : k), kind: k, name: nm, days: Math.round(n(o[k + '.days'])), max: Math.round(n(o[k + '.max'])) });
+  });
+  if (vs.length) S.vices = vs;
+  S.off = Object.assign({}, o.off); if (!vs.length) S.off.vice = true;
+  S.onboarded = true; UI.ob = 0; UI.obv = null; save(); go('');
+}
 function obStep() {
   var el = document.querySelector('.obstep');
   if (!el) { render(); return; }
   el.classList.add('obout'); setTimeout(function () { UI.obAnim = true; render(); window.scrollTo(0, 0); }, 170);
 }
-A.obPlan = function (k) { UI.obv.plan = k; rerender(); };
-A.obSkip = function () { UI.ob = (UI.ob || 0) + 1; obStep(); };
 A.exportCsv = function () {
-  var rows = [['date', 'steps', 'sleep_min', 'kcal', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g', 'strength', 'cardio_min', 'reading_min', 'meditation_min', 'journal_entries', 'drinks', 'goals_closed']];
+  var rows = [['date', 'steps', 'sleep_min', 'kcal', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g', 'strength', 'cardio_min', 'reading_min', 'meditation_min', 'journal_entries', 'drinks', 'water_oz'].concat(S.vices.filter(function (v) { return v.id !== 'alcohol'; }).map(function (v) { return v.name.toLowerCase().replace(/[^a-z0-9]+/g, '_'); }), ['goals_closed'])];
   Object.keys(S.days).concat(S.journal.map(function (e) { return e.date; })).filter(function (v, i, a) { return a.indexOf(v) === i; }).sort().forEach(function (k) {
     var d = peek(k) || { workouts: [] }, t = totals(k);
-    rows.push([k, d.steps != null ? d.steps : '', d.sleep ? d.sleep.min : '', Math.round(t.kcal), r1(t.p), r1(t.c), r1(t.f), r1(t.fi), (d.workouts || []).filter(function (w) { return w.kind !== 'cardio'; }).map(function (w) { return w.kind; }).join(' '), sum((d.workouts || []).filter(function (w) { return w.kind === 'cardio'; }), function (w) { return n(w.min); }), readMin(k), medMin(k), journalOn(k).length, d.drinks || 0, closedOn(k)]);
+    rows.push([k, d.steps != null ? d.steps : '', d.sleep ? d.sleep.min : '', Math.round(t.kcal), r1(t.p), r1(t.c), r1(t.f), r1(t.fi), (d.workouts || []).filter(function (w) { return w.kind !== 'cardio'; }).map(function (w) { return w.kind; }).join(' '), sum((d.workouts || []).filter(function (w) { return w.kind === 'cardio'; }), function (w) { return n(w.min); }), readMin(k), medMin(k), journalOn(k).length, d.drinks || 0, n(d.water)].concat(S.vices.filter(function (v) { return v.id !== 'alcohol'; }).map(function (v) { return viceCount(k, v.id); }), [closedOn(k)]));
   });
   download('habits-' + todayKey() + '.csv', rows.map(function (r) { return r.join(','); }).join('\n'), 'text/csv');
 };
@@ -1497,11 +1772,13 @@ A.sample = function () {
     var k = keyOf(addDays(new Date(), -i)), d = day(k);
     d.steps = 5000 + Math.round(Math.random() * 5000);
     var bedH = 22 + Math.round(Math.random()), bm = Math.round(Math.random() * 59);
-    d.sleep = { min: 380 + Math.round(Math.random() * 90), bed: pad(bedH) + ':' + pad(bm), wake: '06:' + pad(20 + Math.round(Math.random() * 30)) };
+    d.water = 24 * (2 + (i % 3));
+    S.vices.forEach(function (v) { if (v.id !== 'alcohol' && i === 2) setViceCount(k, v.id, 1); });
+    d.sleep = { manual: true, min: 380 + Math.round(Math.random() * 90), bed: pad(bedH) + ':' + pad(bm), wake: '06:' + pad(20 + Math.round(Math.random() * 30)) };
     d.foods.push({ id: uid(), name: 'Sample day of eating', serving: '', kcal: 2100 + Math.round(Math.random() * 400), p: 120 + Math.round(Math.random() * 50), c: 200, f: 70, fi: 20 + Math.round(Math.random() * 10), t: Date.now() });
     if (i % 2) d.reading.push({ min: 20 + Math.round(Math.random() * 20), t: Date.now() });
     if (i % 3) d.med.push({ min: 10, t: Date.now() });
-    if (i === 5) d.workouts.push({ id: uid(), kind: 'push', min: 52, t: Date.now(), ex: [] });
+    if (i === 5) d.workouts.push({ id: uid(), kind: 'push', min: 52, t: Date.now(), ex: [{ name: 'Bench press', sets: [{ w: '135', r: '8', done: true }, { w: '135', r: '8', done: true }, { w: '135', r: '7', done: true }] }], planned: 4 });
     if (i === 3) d.workouts.push({ id: uid(), kind: 'cardio', type: 'Run', min: 35, dist: 3.2, t: Date.now() });
     if (i === 4) d.drinks = 2;
     if (i % 2 === 0) S.journal.push({ id: uid(), date: k, t: Date.now(), text: 'Sample journal entry for trying out the app.', prompt: PROMPTS[0] });
@@ -1547,18 +1824,24 @@ IN.readFin = function (el) { if (S.activeRead) { S.activeRead.fin[el.getAttribut
 IN.bookNotes = function (el) { var b = book(el.getAttribute('data-k')); b.notes = el.value; save(); };
 IN.medVol = function (el) { S.settings.medVol = n(el.value); save(); if (audio.gain) audio.gain.gain.value = S.settings.medVol * 0.9; };
 IN.usdaKey = function (el) { S.settings.usdaKey = el.value.trim(); save(); };
-IN.goal = function (el) { UI.goalsDraft[el.getAttribute('data-k')] = el.value; };
-IN.setWeight = function (el) { if (!n(el.value)) return; S.settings.weightLbs = n(el.value); save(); goalsAuto('protein'); }; // v0.3-22
-IN.setMaint = function (el) { if (!n(el.value)) return; S.settings.maint = n(el.value); save(); goalsAuto('kcal'); };
-function goalsAuto(which) { // v0.3-22: weight resets protein, maintenance resets calories, using the picked plan
-  var pg = planGoals(UI.goalsPlan || S.settings.plan, S.settings.weightLbs, S.settings.maint);
-  if (!UI.goalsDraft) return; UI.goalsDraft[which] = String(pg[which]);
-  var a = document.activeElement, id = a && a.id, pos = a && a.selectionStart; rerender();
-  var el = id && document.getElementById(id); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) {} }
+IN.goal = function (el) { var d = goalsDraft(); d.g[el.getAttribute('data-k')] = el.value; goalsHints(); goalsMark(); };
+IN.goalVice = function (el) { var p = el.getAttribute('data-k').split('|'); goalsDraft().vices[+p[0]][p[1]] = el.value; goalsMark(); };
+IN.setWeight = function (el) { goalsDraft().weight = el.value; if (n(el.value)) goalsAuto('protein'); goalsMark(); }; // v0.3-22
+IN.setMaint = function (el) { goalsDraft().maint = el.value; if (n(el.value)) goalsAuto('kcal'); goalsMark(); };
+function goalsHints() { // keep hints live without a redraw, so typing isn't interrupted
+  var d = goalsDraft(), g = d.g, maint = n(d.maint) || 2530, wt = n(d.weight) || 165, pct = Math.round((n(g.kcal) / maint - 1) * 100), el;
+  if ((el = document.getElementById('pctHint'))) el.textContent = (pct > 0 ? '+' : pct < 0 ? '−' : '') + Math.abs(pct) + '% of maintenance (' + comma(maint) + ')';
+  if ((el = document.getElementById('gkgHint'))) el.textContent = (n(g.protein) / (wt / 2.2046)).toFixed(1) + ' g per kg at ' + wt + ' lbs';
+  if ((el = document.getElementById('bottlesHint'))) el.textContent = 'One tap adds a bottle · ' + (n(g.water) / (n(g.bottle) || 1)).toFixed(1).replace(/\.0$/, '') + ' bottles a day';
 }
-IN['ob.weight'] = function (el) { UI.obv.weight = el.value; refreshOb(); };
-IN['ob.maint'] = function (el) { UI.obv.maint = el.value; refreshOb(); };
-function refreshOb() { var o = UI.obv, el = document.getElementById('obGoals'), pg = planGoals(o.plan || 'recomp', n(o.weight), n(o.maint)); if (el) el.innerHTML = obGoals(pg.protein, pg.kcal, o.plan); }
+function goalsAuto(which) { // v0.3-22: weight resets protein, maintenance resets calories, using the picked plan
+  var d = goalsDraft(), pg = planGoals(d.plan, n(d.weight) || 165, n(d.maint) || 2530);
+  d.g[which] = String(pg[which]);
+  var el = document.getElementById('g_' + which); if (el) el.value = d.g[which];
+  goalsHints();
+}
+IN.obv = function (el) { var k = el.getAttribute('data-k'); obv()[k] = el.value; if (k === 'weight' || k === 'maint') { var x = document.getElementById('obPlanNote'); if (x) x.textContent = obPlanNote(); } };
+IN.obCustom = function (el) { obv().customName = el.value; };
 IN.barcode = function (el) { UI.barcode = el.value; };
 IN.restore = function (el) {
   var f = el.files && el.files[0]; if (!f) return;
@@ -1576,6 +1859,14 @@ function rerenderKeepFocus(el) {
 
 /* ---------- forms ---------- */
 var F = {};
+IN.waterAmt = function (el) { UI.waterAmt = el.value; };
+F.water = function () { var v = n(UI.waterAmt); if (!v) return; addWater(wUnit() === 'ml' ? v / OZ_ML : v); UI.waterAmt = ''; toast('Added ' + comma(v) + ' ' + wUnit()); rerender(); };
+IN.viceName = function (el) { UI.viceAdd.name = el.value; var b = document.querySelector('[data-act="viceAddOk"]'), nm = el.value.trim(); if (b) { b.disabled = !nm; b.textContent = nm ? 'Add ' + nm : 'Add tracker'; } };
+IN.sleepBed = function (el) { UI.sleepDraft.bed = el.value; sleepBtn(); };
+IN.sleepWake = function (el) { UI.sleepDraft.wake = el.value; sleepBtn(); };
+function sleepBtn() { var b = document.getElementById('sleepSaveBtn'); if (b) b.textContent = 'Save · ' + fmtDur(sleepDur(UI.sleepDraft.bed, UI.sleepDraft.wake)); }
+IN.readEdit = function (el) { UI.readEditVal = el.value; };
+IN.viceRename = function (el) { UI.renameVal = el.value; };
 F.search = function () { var i = document.querySelector('[data-in="q"]'); UI.q = i.value; i.blur(); doSearch(); };
 F.barcode = function () { var code = (UI.barcode || '').replace(/\D/g, ''); if (!code) return; closeScanner(); lookupBarcode(code); };
 F.addExercise = function () {
@@ -1653,6 +1944,19 @@ function bindRowSwipes() {
   });
 }
 
+/* v0.4-07: press and hold (data-hold) */
+(function () {
+  var t = null, el = null, sx = 0, sy = 0;
+  function clear() { if (t) clearTimeout(t); t = null; el = null; }
+  document.addEventListener('pointerdown', function (e) {
+    var h = e.target.closest && e.target.closest('[data-hold]'); if (!h) return;
+    el = h; sx = e.clientX; sy = e.clientY;
+    t = setTimeout(function () { var a = el && el.getAttribute('data-hold'), k = el && el.getAttribute('data-k'); clear(); if (A[a]) { UI.held = true; if (navigator.vibrate) navigator.vibrate(15); A[a](k); setTimeout(function () { UI.held = false; }, 600); } }, 550);
+  });
+  document.addEventListener('pointermove', function (e) { if (t && (Math.abs(e.clientX - sx) > 8 || Math.abs(e.clientY - sy) > 8)) clear(); });
+  ['pointerup', 'pointercancel', 'scroll'].forEach(function (ev) { document.addEventListener(ev, function () { if (t) clear(); }, true); });
+  document.addEventListener('contextmenu', function (e) { if (e.target.closest && e.target.closest('[data-hold]')) e.preventDefault(); });
+})();
 /* ---------- event delegation ---------- */
 document.addEventListener('click', function (e) {
   var el = e.target.closest('[data-act]');
@@ -1666,7 +1970,7 @@ document.addEventListener('click', function (e) {
   var c = null, slide = null, sx = 0, sy = 0, dx = 0, mode = null;
   document.addEventListener('touchstart', function (e) {
     c = e.target.closest && e.target.closest('[data-calswipe]'); mode = null; dx = 0;
-    if (!c || e.target.closest('button')) { c = null; return; }
+    if (!c || e.target.closest('button:not(.hcbtn)')) { c = null; return; }
     slide = c.querySelector('.calslide'); sx = e.touches[0].clientX; sy = e.touches[0].clientY;
   }, { passive: true });
   document.addEventListener('touchmove', function (e) {
@@ -1776,7 +2080,7 @@ function handleSync() {
   else if (qs.get('sleep_h')) min = parseDuration(qs.get('sleep_h'), 'h');
   else if (qs.get('sleep_s')) min = parseDuration(qs.get('sleep_s'), 's');
   else if (qs.get('sleep')) min = parseDuration(qs.get('sleep'), 'auto');
-  if (min != null && min > 0) {
+  if (min != null && min > 0 && S.settings.sleepSrc === 'health') { // v0.4-15: sleep from the shortcut only in Apple Health mode
     d.sleep = Object.assign(d.sleep || {}, { min: Math.round(min) });
     ['bed', 'wake'].forEach(function (x) { var v = qs.get(x); if (v) d.sleep[x] = parseClock(v); });
     ['deep', 'rem', 'light', 'awake'].forEach(function (x) { var v = qs.get(x); if (v) d.sleep[x] = parseDuration(v, 'min'); });

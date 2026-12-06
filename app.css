@@ -133,7 +133,7 @@ body.static .sheet,body.static .sheet-back:not(.closing){animation:none}
 .htile.live{background:#FFF1EB;box-shadow:inset 0 0 0 1.5px #F2622E}
 .livesub{color:#9A3509;font-weight:700}
 /* 05-07 log */
-.qlabel{font-size:13px;font-weight:700}
+.qlabel{font-size:13px;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 4px}
 .drinkbtn{position:relative;padding:0}
 .drinkbtn>button{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:13px;font-weight:700;color:inherit;border-radius:20px}
 .drinkrow{position:absolute;left:8px;right:8px;bottom:8px;display:flex;align-items:center;justify-content:space-between;pointer-events:none}
@@ -260,3 +260,45 @@ body.static .sheet,body.static .sheet-back:not(.closing){animation:none}
 .excard{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .excard input{-webkit-user-select:text;user-select:text}
 .excard.lifted{position:relative;z-index:5;box-shadow:0 14px 30px rgba(0,0,0,.18);transform-origin:center;transition:box-shadow .15s}
+
+/* v0.4 */
+.vtabs{display:flex;gap:8px;flex-wrap:wrap}
+.vtab{flex-shrink:0;white-space:nowrap;height:36px;padding:0 14px 0 10px;border-radius:18px;background:var(--card);color:var(--ink);font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:6px;box-shadow:0 1px 2px rgba(0,0,0,.06);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.vtab.on{background:#111113;color:#fff;box-shadow:none}
+.vtab.vadd{background:transparent;box-shadow:none;border:1.5px dashed #C9C9D0;color:#3A3A40;padding:0 14px}
+.hcbtn{background:transparent;border:none;padding:0;font:inherit;color:inherit}
+.hcbtn:disabled{opacity:1}
+.gval{width:64px;height:38px;border-radius:10px;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:800}
+.gtag{font-size:12px;font-weight:700;padding:4px 8px;border-radius:8px;background:#F4F4F6;color:#5F5F66;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+button.gtag{border:none;font-family:inherit}
+.gsub{display:block;padding:14px 0 2px;font-size:11px;font-weight:800;letter-spacing:.06em;color:#8A8A92;text-transform:uppercase;border-bottom:1px solid var(--line)}
+.ringopt{display:flex;align-items:flex-start;gap:12px;padding:12px;border-radius:16px;background:#fff;box-shadow:inset 0 0 0 1px #E3E3E8;width:100%;font-family:inherit;color:inherit}
+.ringopt.on{box-shadow:inset 0 0 0 2px #111113}
+.rdot{width:20px;height:20px;border-radius:10px;flex-shrink:0;box-sizing:border-box;border:1.5px solid #C9C9D0;margin-top:1px}
+.ringopt.on .rdot{border:6px solid #111113}
+.sleepin{background:rgba(255,255,255,.14);border-radius:16px;padding:10px 12px;display:flex;flex-direction:column;gap:4px}
+.sleepin span{font-size:12px;font-weight:600;opacity:.85}
+.sleepin input{border:none;background:transparent;color:#fff;font:inherit;font-size:20px;font-weight:800;padding:0;outline:none;width:100%;color-scheme:dark;-webkit-appearance:none;appearance:none;min-height:28px}
+.rmin{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 10px;border-radius:10px;background:#DCE9FB;color:#1F63B8;font-size:15px;font-weight:800;border:none;font-family:inherit;white-space:nowrap}
+.obcard{background:rgba(255,255,255,.14);border-radius:18px;padding:2px 14px;display:flex;flex-direction:column;color:#fff}
+.obf{display:flex;align-items:center;gap:10px;min-height:52px;border-bottom:1px solid rgba(255,255,255,.18)}
+.obf:last-child{border-bottom:none}
+.obf input{width:70px;height:38px;border:none;border-radius:10px;background:rgba(255,255,255,.2);text-align:center;font:inherit;font-size:17px;font-weight:800;color:#fff;outline:none;padding:0}
+.obu{width:54px;white-space:nowrap;font-size:12px;font-weight:600;color:rgba(255,255,255,.85)}
+.obl{font-size:13px;font-weight:700;color:rgba(255,255,255,.9)}
+.obn{font-size:12px;line-height:1.45;color:rgba(255,255,255,.8)}
+.obseg{display:grid;gap:4px;background:rgba(0,0,0,.18);border-radius:12px;padding:3px}
+.obseg button{height:34px;border-radius:9px;border:none;background:transparent;color:#fff;font:inherit;font-size:13px;font-weight:700}
+.obseg button.on{background:#fff;color:#111113}
+.obvice{height:76px;border-radius:16px;border:1.5px solid rgba(255,255,255,.35);background:rgba(255,255,255,.14);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#fff;font:inherit;font-size:12px;font-weight:700}
+.obvice.on{background:#fff;color:#B3262C;border:none}
+.obname{height:28px;border:none;background:transparent;padding:0;font:inherit;font-size:17px;font-weight:700;color:#fff;outline:none}
+.obname::placeholder{color:rgba(255,255,255,.55)}
+.obhero{position:relative;height:150px;display:flex;align-items:center;justify-content:center}
+.obhero span{position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.obhero .c1{width:150px;height:150px;background:rgba(255,255,255,.10)}
+.obhero .c2{width:112px;height:112px;background:rgba(255,255,255,.14)}
+.obhero .sd1{left:calc(50% - 117px);top:26px;width:40px;height:40px;background:rgba(255,255,255,.16)}
+.obhero .sd2{right:calc(50% - 121px);bottom:18px;width:46px;height:46px;background:rgba(255,255,255,.16)}
+.obhero .ctr{position:relative;width:80px;height:80px;background:#fff;box-shadow:0 10px 24px rgba(0,0,0,.18)}
+.obskip{height:40px;border:none;background:transparent;color:rgba(255,255,255,.9);font:inherit;font-size:14px;font-weight:700}
