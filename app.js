@@ -19,8 +19,8 @@ var DEFAULT_LIFTS = {
 };
 var PROMPTS = ['What went well today?', 'What drained your energy today?', 'What is one thing you want to do differently tomorrow?', 'What are you grateful for right now?', 'What is on your mind right now?', 'What did you learn today?'];
 var KEY = 'habits.v1';
-var APP_VERSION = '0.4'; // bump on each release; a new version wipes saved data on first launch (v0.2-26, v0.3-35, v0.4-25)
-var CHANGES_URL = 'https://claude.ai/artifact/9fioc5Cg2jxLoMbCHEhVZu';
+var APP_VERSION = '0.5'; // bump on each release; a new version wipes saved data on first launch (v0.2-26, v0.3-35, v0.4-25, v0.5-21)
+var CHANGES_URL = 'https://claude.ai/artifact/UVAudgN8EbYJTkTJvDD6jA';
 var WATER = '#38B2E3', WATER_D = '#0A7FB0', WATER_T = '#DDF2FB', OZ_ML = 29.5735; // v0.4-10
 // v0.4-07: vice trackers. Alcohol counts drinks per night; added ones count times (or cigarettes) per day
 var VICE_KINDS = {
@@ -45,6 +45,10 @@ var ICON = {
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
   up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+  timer: '<circle cx="12" cy="14" r="7.5"/><path d="M12 14V9.8M9.5 2.5h5M12 2.5v4M18 7.5l1.4-1.4"/>',
+  quill: '<path d="M20.5 3.5C12 3.5 6.5 8 6.5 15.5v2C14 17.5 20 12.5 20.5 3.5zM3.5 21l3-4L15 9M10.5 13.2h5"/>',
+  pin: '<path d="M9 3h6l-1 7 4 4H6l4-4zM12 14v7"/>',
+  dots: '<path d="M12 5.5h.01M12 12h.01M12 18.5h.01"/>',
   minus: '<path d="M5 12h14"/>',
   play: '<path d="M6 4l14 8-14 8z"/>',
   globe: '<path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18M5 7h14M5 17h14"/>',
@@ -107,7 +111,7 @@ function defaults() {
     settings: { weightLbs: 165, maint: 2530, plan: 'recomp', units: { weight: 'lbs', dist: 'mi', water: 'oz' }, usdaKey: '', medLen: 10, medSound: 'Rain', medVol: 0.5, medGuide: true, sleepSrc: 'manual', ring: 'protein' },
     goals: { steps: 7000, strength: 3, cardio: 150, kcal: 2350, protein: 150, fiber: 28, water: 100, bottle: 24, sleep: 7, window: 30, med: 10, read: 30, journal: 3 },
     vices: [{ id: 'alcohol', kind: 'alcohol', name: 'Alcohol', days: 2, max: 3 }], off: {},
-    days: {}, usuals: [], journal: [], books: [], currentBooks: [], lastLift: {}, liftPlan: {}, liftNames: {},
+    days: {}, usuals: [], journal: [], folders: defaultFolders(), books: [], currentBooks: [], lastLift: {}, liftPlan: {}, liftNames: {},
     vacation: { on: false, since: null }, vacDays: {},
     active: null, activeCardio: null, activeRead: null, lastSync: null
   };
@@ -128,6 +132,7 @@ function load() {
       if (!S.vacation) S.vacation = { on: false, since: null };
       if (!S.vacDays) S.vacDays = {};
       if (!S.liftNames) S.liftNames = {};
+      if (!Array.isArray(S.folders) || !folder('daily')) S.folders = defaultFolders();
       S.settings.units = Object.assign(defaults().settings.units, S.settings.units || {});
       if (!Array.isArray(S.vices) || !S.vices.length) S.vices = [{ id: 'alcohol', kind: 'alcohol', name: 'Alcohol', days: n(S.goals.nights) || 2, max: n(S.goals.perNight) || 3 }];
       if (!S.off) S.off = {};
@@ -182,7 +187,38 @@ function totals(k) {
   var d = peek(k); var f = d ? d.foods : [];
   return { kcal: sum(f, function (x) { return n(x.kcal); }), p: sum(f, function (x) { return n(x.p); }), c: sum(f, function (x) { return n(x.c); }), f: sum(f, function (x) { return n(x.f); }), fi: sum(f, function (x) { return n(x.fi); }) };
 }
-function journalOn(k) { return S.journal.filter(function (e) { return e.date === k; }); }
+function journalOn(k) { return S.journal.filter(function (e) { return e.date === k && folderOf(e).goal && (e.quick || noteHas(e)); }); } // v0.5-17: only folders that count toward the goal
+/* v0.5-17: journal folders */
+var JCOLORS = [['Violet', '#6233D6', '#EBE3FD'], ['Orange', '#B5400F', '#FDE3D8'], ['Green', '#146B36', '#DDF2E3'], ['Blue', '#1F63B8', '#DCE9FB'], ['Teal', '#0B7D72', '#D5F1EE'], ['Red', '#B3262C', '#FBE1E2']];
+var JICONS = { suitcase: ['Suitcase', 'M4 8h16v11H4zM9 8V5h6v3M4 13h16'], book: ['Book', 'M5 4h13v16H5zM9 4v16M12.5 9h3'], fork: ['Fork and knife', 'M7 3v7a2.5 2.5 0 0 0 5 0V3M9.5 12.5V21M17 21v-7M17 14c-2.5 0-2.5-11 0-11z'], cart: ['Cart', 'M4 5h2l2.5 11h9L20 8H7M10 20h.01M16 20h.01'], note: ['Note', 'M5 4h14v11l-5 5H5zM14 20v-5h5M8.5 9h7M8.5 12.5h4'], bulb: ['Light bulb', 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9V15h7v-1.1A6 6 0 0 0 12 3z'],
+  house: ['House', 'M4 11l8-7 8 7M6 10v10h12V10'], heart: ['Heart', 'M12 20C5 15 3.5 11.5 3.5 9a4.3 4.3 0 0 1 8.5-1 4.3 4.3 0 0 1 8.5 1c0 2.5-1.5 6-8.5 11z'], dumbbell: ['Dumbbell', 'M7 7v10M4 9v6M17 7v10M20 9v6M7 12h10'], star: ['Star', 'M12 4l2.4 5 5.6.8-4 3.9 1 5.5-5-2.6-5 2.6 1-5.5-4-3.9 5.6-.8z'], case: ['Briefcase', 'M4 8h16v11H4zM9 8V5h6v3'], money: ['Money', 'M3 7h18v10H3zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z'] };
+function defaultFolders() {
+  return [{ id: 'daily', name: 'Daily journal', color: 0, icon: 'book', list: false, goal: true, chapters: [] }, { id: 'recipes', name: 'Recipes', color: 1, icon: 'fork', list: false, goal: false, chapters: ['Breakfast', 'Dinners', 'Snacks'] },
+    { id: 'lists', name: 'Shopping lists', color: 2, icon: 'cart', list: true, goal: false, chapters: [] }, { id: 'notes', name: 'Notes', color: 3, icon: 'note', list: false, goal: false, chapters: [] }];
+}
+function folder(id) { return S.folders.filter(function (f) { return f.id === id; })[0]; }
+function folderOf(e) { return folder(e.folder || 'daily') || folder('daily'); }
+function fCol(f) { return (JCOLORS[f.color] || JCOLORS[0])[1]; }
+function fTint(f) { return (JCOLORS[f.color] || JCOLORS[0])[2]; }
+function jic(key, color, size, sw) { return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="' + (sw || 2.1) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + (JICONS[key] || JICONS.note)[1] + '"/></svg>'; }
+function fBadge(f, size, r, icon) { return '<span class="fbadge" style="width:' + size + 'px;height:' + size + 'px;border-radius:' + r + 'px;background:' + fTint(f) + '">' + jic(f.icon, fCol(f), icon) + '</span>'; }
+function noteBy(id) { return S.journal.filter(function (e) { return e.id === id; })[0]; }
+function noteHas(e) { return !!((e.text || '').trim() || (e.title || '').trim()); }
+function notes() { return S.journal.filter(noteHas).sort(function (a, b) { return b.t - a.t; }); }
+function noteLines(e) { return (e.text || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean); }
+function noteTitle(e) { return (e.title || '').trim() || (e.kind === 'list' ? 'Checklist' : noteLines(e)[0]) || 'Untitled'; }
+function noteLeft(e) { return (e.items || []).filter(function (x) { return !x.done; }).length; }
+function noteBody(e) {
+  if (e.kind === 'list') { var open = (e.items || []).filter(function (x) { return !x.done; }); return noteLeft(e) + ' of ' + (e.items || []).length + ' left' + (open.length ? ' · ' + open.slice(0, 3).map(function (x) { return itemParts(x.t)[0].toLowerCase(); }).join(', ') : ''); }
+  var L = noteLines(e); if (!(e.title || '').trim()) L = L.slice(1); return L[0] || '';
+}
+function itemParts(t) { var i = t.lastIndexOf(','); return i > 0 && i < t.length - 1 ? [t.slice(0, i).trim(), t.slice(i + 1).trim()] : [t.trim(), '']; } // "Eggs, 18" shows the amount on the right
+function syncItems(e) { // a checklist is its lines of text; ticks follow the line they belong to
+  if (e.kind !== 'list') return;
+  var old = (e.items || []).slice(); e.items = noteLines(e).map(function (t) { var i = old.findIndex(function (x) { return x.t === t; }); return i >= 0 ? old.splice(i, 1)[0] : { t: t, done: false }; });
+}
+function noteWhen(e) { var k = e.date, tk = todayKey(), d = parseKey(k); if (k === tk) return fmtTime(e.t); if (k > keyOf(addDays(new Date(), -7))) return DOW[d.getDay()]; return MON[d.getMonth()] + ' ' + d.getDate() + (d.getFullYear() !== new Date().getFullYear() ? ', ' + d.getFullYear() : ''); }
+function words(t) { t = (t || '').trim(); return t ? t.split(/\s+/).length : 0; }
 function readMin(k) { var d = peek(k); return d ? sum(d.reading, function (x) { return n(x.min); }) : 0; }
 function medMin(k) { var d = peek(k); return d ? sum(d.med, function (x) { return n(x.min); }) : 0; }
 function habitProgress(key, k) {
@@ -294,8 +330,8 @@ function weekDots(vals, color, labels) {
     return '<div class="d' + (today ? ' today' : '') + '"><span class="c" style="background:' + bg + ';border:' + border + '">' + (labels && labels[i] ? labels[i] : '') + '</span><span class="l">' + 'MTWTFSS'[i] + '</span></div>';
   }).join('') + '</div>';
 }
-function swRow(key, label, inner) { // v0.3-04/14/21: swipe left to remove
-  return '<div class="swrow" data-swdel="' + key + '"><span class="swlbl">' + label + '</span><div class="swin">' + inner + '</div></div>';
+function swRow(key, label, inner, moveId) { // v0.3-04/14/21: swipe left to remove
+  return '<div class="swrow" data-swdel="' + key + '"' + (moveId ? ' data-swopen="1"' : '') + '>' + (moveId ? '<span class="swbtns"><button data-act="jMove" data-k="' + moveId + '">Move</button><button data-act="delJournal" data-k="' + moveId + '">Delete</button></span>' : '<span class="swlbl">' + label + '</span>') + '<div class="swin">' + inner + '</div></div>';
 }
 function bars(items, maxH) {
   var max = Math.max.apply(null, items.map(function (x) { return x.v; }).concat([1]));
@@ -315,6 +351,26 @@ function nav(active) {
     '<a href="#log' + (active === 'trends' ? '?from=trends' : '') + '" class="plus" aria-label="Log something">' + ic('plus', '#fff', 24, 2.6) + '</a>' +
     '<a href="#trends" class="' + (active === 'trends' ? 'on' : '') + '">' + ic('trends', 'currentColor', 22) + '<span>Trends</span></a></nav>';
 }
+
+// v0.5-22: every slide-up sheet closes by swiping down or tapping outside; the handle also closes it when tapped
+var GRAB = '<button class="grab" data-act="closeTop" aria-label="Close"></button>';
+
+/* sheets that float over a page without their own address (edit workout, manual entry, folders) */
+var SHEET = {};
+function openSheet(kind, data) { UI.sheet = Object.assign({ kind: kind }, data || {}); drawSheet(); }
+function drawSheet() {
+  var old = document.getElementById('dsheet'), y = 0;
+  if (old) { y = old.querySelector('.sheet').scrollTop; old.remove(); }
+  if (!UI.sheet) return;
+  var el = document.createElement('div'); el.id = 'dsheet'; el.className = 'sheet-back' + (old ? ' still' : ''); el.setAttribute('data-act', 'closeDyn');
+  el.innerHTML = '<section class="sheet" data-stop="1" role="dialog" aria-label="' + esc(SHEET[UI.sheet.kind].label) + '">' + GRAB + SHEET[UI.sheet.kind].body(UI.sheet) + '</section>';
+  document.body.appendChild(el);
+  if (y) el.querySelector('.sheet').scrollTop = y;
+}
+function sheetHead(title, sub) { return '<div style="display:flex;flex-direction:column;gap:2px;margin:0 4px;min-width:0"><h1 style="margin:0;font-size:24px;font-weight:800;letter-spacing:-.02em">' + title + '</h1>' + (sub ? '<span class="small muted" style="font-size:13px;font-weight:600">' + sub + '</span>' : '') + '</div>'; }
+function whenField(label, type, val, act, extra) { return '<label class="wfield"><span>' + label + '</span><input type="' + type + '" value="' + esc(val) + '" data-in="' + act + '"' + (extra || '') + '></label>'; }
+function hhmm(ts) { var d = new Date(ts); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+function stampOf(k, time) { var d = parseKey(k), p = String(time || '').split(':'); d.setHours(+p[0] || 0, +p[1] || 0, 0, 0); return d.getTime(); }
 
 /* ---------- screens ---------- */
 var V = {}; // views
@@ -408,7 +464,7 @@ function logBody() {
     return '<div class="qbtn drinkbtn' + (on ? ' on' : '') + '" style="height:104px;background:' + (on ? '#B3262C' : '#fff') + ';color:' + (on ? '#fff' : '#111113') + '"><button data-act="viceAdd" data-k="' + v.id + '" aria-label="Add one ' + esc(viceKind(v).one) + ' of ' + esc(v.name) + '. ' + c + ' logged today."><span class="ic" style="background:' + (on ? 'rgba(255,255,255,.22)' : '#FBE1E2') + '">' + ic(viceIcon(v), on ? '#fff' : '#B3262C') + '</span><span class="qlabel">' + esc(label) + '</span>' + (on ? '' : '<span class="sub">+1 ' + (v.kind === 'alcohol' ? 'tonight' : 'today') + '</span>') + '</button>' +
       (on ? '<div class="drinkrow"><button data-act="viceSub" data-k="' + v.id + '" aria-label="Remove one">' + ic('minus', '#fff', 14, 3) + '</button><span>' + c + '</span></div>' : '') + '</div>';
   }).join('');
-  return '<div class="grab"></div><div style="display:flex;justify-content:space-between;align-items:center"><h1 style="margin:0;font-size:24px;font-weight:800;letter-spacing:-.02em">Log</h1><button class="round" data-act="closeSheet" aria-label="Close">' + ic('close', '#111113', 18, 2.6) + '</button></div>' +
+  return GRAB + '<div style="display:flex;justify-content:space-between;align-items:center"><h1 style="margin:0;font-size:24px;font-weight:800;letter-spacing:-.02em">Quick Log</h1></div>' +
     (isOn('nutrition') ? '<div style="display:flex;flex-direction:column;gap:8px"><h2 class="sec-label" style="margin:0 4px">Nutrition</h2><div class="grid4">' + food.map(function (f) {
       return '<a href="' + f[2] + '" class="qbtn" style="height:100px;text-align:center;padding:0 4px"><span class="ic" style="background:#DDF2E3">' + ic(f[1], '#146B36') + '</span><span class="qlabel">' + f[0] + '</span></a>';
     }).join('') + waterBtn + '</div></div>' : '') +
@@ -421,11 +477,10 @@ function logBody() {
       var on = goalMetToday(x.k);
       return '<a href="' + x.href + '" class="qbtn' + (on ? ' on' : '') + '" style="height:104px;background:' + (on ? x.dark : '#fff') + ';color:' + (on ? '#fff' : '#111113') + '"><span class="ic" style="background:' + (on ? 'rgba(255,255,255,.22)' : x.tint) + '">' + ic(x.icon, on ? '#fff' : x.dark) + '</span>' + x.label + '<span class="sub">' + x.sub + '</span></a>';
     }).join('') +
-    viceBtns + '</div></div>' : '') +
-    '<p class="note">Each button opens its page, and its back arrow brings you right back here. A button fills in once that goal is met today. Water adds one bottle per tap, and the vice buttons add one each.</p>';
+    viceBtns + '</div></div>' : '');
 }
 V.log = function () { // v0.3-07: opened from Trends keeps Trends behind the sheet
-  return (UI.logFrom === 'trends' ? V.trends() : V.today()) + '<div class="sheet-back" data-act="closeSheet"><section class="sheet" data-stop="1" aria-label="Log something">' + logBody() + '</section></div>';
+  return (UI.logFrom === 'trends' ? V.trends() : V.today()) + '<div class="sheet-back" data-act="closeSheet"><section class="sheet" data-stop="1" aria-label="Quick Log">' + logBody() + '</section></div>';
 };
 
 /* Trends */
@@ -517,8 +572,8 @@ V.nutrition = function () {
 };
 V.water = function () { // v0.4-10: log water pop-up
   var tk = todayKey(), oz = waterOz(tk), goal = n(S.goals.water), b = n(S.goals.bottle) || 24, left = Math.max(0, goal - oz);
-  return V.nutrition() + '<div class="sheet-back" data-act="closeSheet"><section class="sheet" data-stop="1" aria-label="Log water"><div class="grab"></div>' +
-    '<div style="display:flex;justify-content:space-between;align-items:center"><h1 style="margin:0;font-size:24px;font-weight:800;letter-spacing:-.02em">Log water</h1><button class="round" data-act="closeSheet" aria-label="Close">' + ic('close', '#111113', 18, 2.6) + '</button></div>' +
+  return V.nutrition() + '<div class="sheet-back" data-act="closeSheet"><section class="sheet" data-stop="1" aria-label="Log water">' + GRAB + '' +
+    '<div style="display:flex;justify-content:space-between;align-items:center"><h1 style="margin:0;font-size:24px;font-weight:800;letter-spacing:-.02em">Log water</h1></div>' +
     '<section class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:15px;font-weight:700">Bottles</span><span class="small muted">' + wFmt(b) + ' each · set in Goals</span></div><div class="stepper"><button data-act="waterSub" aria-label="One bottle less">−</button><span style="font-size:32px;font-weight:800;min-width:40px;text-align:center">' + (Math.round(oz / b * 10) / 10) + '</span><button data-act="waterAdd" aria-label="One more bottle">+</button></div></section>' +
     '<form class="card" data-form="water" style="display:flex;align-items:center;gap:10px"><label class="field grow"><span class="small" style="font-weight:600;color:#3A3A40">Other amount · ' + wUnit() + '</span><input type="number" inputmode="decimal" min="0" step="any" placeholder="' + (wUnit() === 'ml' ? '250' : '8') + '" data-in="waterAmt" aria-label="Other amount in ' + wUnit() + '"></label><button class="btn" style="width:auto;padding:0 20px;align-self:flex-end;height:48px;background:' + WATER_D + '">Add</button></form>' +
     '<p class="note" style="margin:0">' + wFmt(oz) + ' of ' + wFmt(goal) + ' today' + (left > 0 ? ' · ' + wFmt(left) + ' to go' : ' · goal reached') + '. Water is tracked on its own and does not close the ring.</p>' +
@@ -578,7 +633,7 @@ function renderSheet() {
   if (!UI.amount) return;
   var a = UI.amount, v = amountCalc();
   var el = document.createElement('div'); el.id = 'amount'; el.className = 'sheet-back'; el.setAttribute('data-act', 'closeAmount');
-  el.innerHTML = '<section class="sheet" data-stop="1"><div class="grab"></div><h2 style="margin:0;font-size:20px;font-weight:800">' + esc(a.r.name) + '</h2>' + (a.r.brand ? '<span class="small muted" style="margin-top:-10px">' + esc(a.r.brand) + '</span>' : '') +
+  el.innerHTML = '<section class="sheet" data-stop="1">' + GRAB + '<h2 style="margin:0;font-size:20px;font-weight:800">' + esc(a.r.name) + '</h2>' + (a.r.brand ? '<span class="small muted" style="margin-top:-10px">' + esc(a.r.brand) + '</span>' : '') +
     (a.r.serving ? '<div class="seg"><button class="' + (a.unit === 'serving' ? 'on' : '') + '" data-act="amtUnit" data-k="serving">Servings (' + esc(a.r.serving.label) + ')</button><button class="' + (a.unit === 'g' ? 'on' : '') + '" data-act="amtUnit" data-k="g">Grams</button></div>' : '') +
     '<label class="field" style="background:#fff"><span class="small muted" style="font-weight:600">How much (' + (a.unit === 'serving' ? 'servings' : 'grams') + ')</span><input inputmode="decimal" value="' + a.qty + '" data-in="amtQty"></label>' +
     '<div class="card" style="display:grid;grid-template-columns:repeat(4,1fr);text-align:center;gap:4px" id="amtVals">' + amtVals(v) + '</div>' +
@@ -629,7 +684,7 @@ function loadScript(src) {
 }
 function openScanner() {
   var el = document.createElement('div'); el.id = 'scanner'; el.className = 'sheet-back'; el.setAttribute('data-act', 'closeScanner');
-  el.innerHTML = '<section class="sheet" data-stop="1"><div class="grab"></div><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0;font-size:20px;font-weight:800">Scan a barcode</h2><button class="round" data-act="closeScanner" aria-label="Close">' + ic('close', '#111113', 18, 2.6) + '</button></div>' +
+  el.innerHTML = '<section class="sheet" data-stop="1">' + GRAB + '<div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0;font-size:20px;font-weight:800">Scan a barcode</h2></div>' +
     '<video playsinline muted></video><span class="small muted" id="scanMsg">Starting camera…</span>' +
     '<form data-form="barcode" style="display:flex;gap:8px"><label class="search" style="background:#fff"><input inputmode="numeric" placeholder="Or type the barcode number" data-in="barcode"></label><button class="btn" style="flex:0 0 80px;height:48px">Look up</button></form></section>';
   document.body.appendChild(el);
@@ -678,6 +733,15 @@ function cfKcal(c) { var k = Math.round(n(c.p) * 4 + n(c.c) * 4 + n(c.f) * 9); r
 
 /* Exercise */
 /* v0.3-27/28/34: Week/Month calendar for Exercise and Vice */
+function setsOf(w) { var d = 0, t = 0; (w.ex || []).forEach(function (e) { e.sets.forEach(function (q) { t++; if (q.done) d++; }); }); return { d: d, t: Math.max(t, w.planned || 0) }; }
+function gauge(w, size, icon) { // v0.5-07: fills from the bottom by sets done; cardio has no set plan, so it is always full
+  var c = setsOf(w), p = w.kind === 'cardio' || !c.t ? 1 : Math.min(1, c.d / c.t), col = w.kind === 'cardio' ? '#B5400F' : '#F2622E', px = 'width:' + size + 'px;height:' + size + 'px';
+  return '<span class="gauge" style="' + px + ';--g:' + col + '"><span class="gi" style="' + px + '">' + ic(w.kind, col, icon, 2.8) + '</span><span class="gf" style="height:' + Math.round(p * size) + 'px"><span class="gi" style="' + px + '">' + ic(w.kind, '#fff', icon, 2.8) + '</span></span></span>';
+}
+function exListWeek() { // v0.5-06: the week whose workouts are listed under the calendar
+  if (UI.exSel) return monday(parseKey(UI.exSel));
+  return UI.exCal === 'Month' ? monday(new Date()) : addDays(monday(new Date()), (UI.exCalOff || 0) * 7);
+}
 function habitCal(which, vc) { // v0.4-06: vc = the vice tracker shown; past days can be tapped
   var key = which === 'ex' ? 'exCal' : 'viceCal', range = UI[key] === 'Month' ? 'Month' : 'Week', off = UI[key + 'Off'] || 0;
   var now = new Date(), tk = todayKey(), days = [], lead = 0, label;
@@ -693,12 +757,20 @@ function habitCal(which, vc) { // v0.4-06: vc = the vice tracker shown; past day
     label = (off === 0 ? 'This week · ' : '') + MON[m.getMonth()] + ' ' + m.getDate() + ' – ' + (e.getMonth() !== m.getMonth() ? MON[e.getMonth()] + ' ' : '') + e.getDate();
   }
   var isM = range === 'Month', sz = isM ? 34 : 38, atNow = off >= 0, cells = '', sel = which === 'vice' ? (UI.viceSel || tk) : null;
+  var wk0 = exListWeek(), listKeys = which === 'ex' ? weekKeys(wk0) : [], thisWk = listKeys[0] === weekKeys()[0];
   for (i = 0; i < lead; i++) cells += '<span></span>';
   days.forEach(function (k) {
     var fut = k > tk, today = k === tk, x = fut ? null : peek(k), bg = fut ? '#FFFFFF' : '#EDEDF1', inner = '';
+    var y = null;
     if (x && which === 'ex') {
-      var ws = x.workouts.filter(function (y) { return y.kind; }), y = ws[ws.length - 1];
-      if (y) { bg = y.kind === 'cardio' ? '#B5400F' : '#F2622E'; inner = ic(y.kind, '#fff', isM ? 14 : 16, 2.6); }
+      var ws = x.workouts.filter(function (y) { return y.kind; }); y = ws[ws.length - 1];
+    }
+    if (which === 'ex') {
+      var on = k === UI.exSel, band = !thisWk && listKeys.indexOf(k) >= 0, dd = parseKey(k), wd = (dd.getDay() + 6) % 7, c = y ? setsOf(y) : null;
+      cells += '<button class="hcd hcbtn exday' + (band ? ' band' + (wd === 0 ? ' b0' : wd === 6 ? ' b6' : '') : '') + '"' + (fut ? ' disabled' : ' data-act="exDay" data-k="' + k + '"') + ' aria-pressed="' + on + '" aria-label="' + DOWL[dd.getDay()] + ' ' + MON[dd.getMonth()] + ' ' + dd.getDate() + ', ' + (y ? esc(exTitle(y)) + (y.kind === 'cardio' ? ' ' + Math.round(y.min) + ' minutes' : ', ' + c.d + ' of ' + c.t + ' sets') : 'no workout') + '. Show this week below.">' +
+        (y ? '<span class="ghalo"' + (today ? ' style="box-shadow:0 0 0 2px #fff,0 0 0 4px #111113"' : '') + '>' + gauge(y, sz, isM ? 15 : 17) + '</span>' : '<span class="hcc" style="width:' + sz + 'px;height:' + sz + 'px;background:' + bg + ';border:' + (today ? '2px solid #111113' : fut ? '1.5px dashed #C9C9D0' : 'none') + '"></span>') +
+        '<span class="exnum' + (on ? ' on' : '') + '" style="font-weight:' + (today || on ? 800 : 600) + (today && !on ? ';color:#111113' : '') + '">' + dd.getDate() + '</span></button>';
+      return;
     }
     if (which === 'vice') {
       var vcn = fut ? 0 : viceCount(k, vc.id), isSel = k === sel, pd = parseKey(k);
@@ -706,16 +778,16 @@ function habitCal(which, vc) { // v0.4-06: vc = the vice tracker shown; past day
       cells += '<button class="hcd hcbtn"' + (fut ? ' disabled' : ' data-act="viceDay" data-k="' + k + '"') + ' aria-label="' + DOWL[pd.getDay()] + ' ' + MON[pd.getMonth()] + ' ' + pd.getDate() + ', ' + vcn + ' ' + viceKind(vc).unit + (fut ? '' : '. Tap to log this day.') + '"' + (isSel ? ' aria-pressed="true"' : '') + '><span class="hcc" style="width:' + sz + 'px;height:' + sz + 'px;background:' + bg + ';border:' + (today ? '2px solid #111113' : fut ? '1.5px dashed #C9C9D0' : 'none') + ';box-shadow:' + (isSel && !today ? '0 0 0 2px #fff,0 0 0 4px #E5484D' : 'none') + '">' + inner + '</span><span style="font-size:10px;font-weight:' + (today || isSel ? 800 : 600) + ';color:' + (today || isSel ? '#111113' : '#6B6B72') + '">' + pd.getDate() + '</span></button>';
       return;
     }
-    cells += '<div class="hcd"><span class="hcc" style="width:' + sz + 'px;height:' + sz + 'px;background:' + bg + ';border:' + (today ? '2px solid #111113' : fut ? '1.5px dashed #C9C9D0' : 'none') + '">' + inner + '</span><span style="font-size:10px;font-weight:' + (today ? 800 : 600) + ';color:' + (today ? '#111113' : '#6B6B72') + '">' + parseKey(k).getDate() + '</span></div>';
   });
-  var legend = which === 'ex' ? [['push', '#F2622E', 'Push'], ['pull', '#F2622E', 'Pull'], ['legs', '#F2622E', 'Legs'], ['cardio', '#B5400F', 'Cardio']].map(function (l) { return '<span><i style="background:' + l[1] + '">' + ic(l[0], '#fff', 10, 3) + '</i>' + l[2] + '</span>'; }).join('')
+  var legend = which === 'ex' ? [['push', '#F2622E', 'Push'], ['pull', '#F2622E', 'Pull'], ['legs', '#F2622E', 'Legs'], ['cardio', '#B5400F', 'Cardio']].map(function (l) { return '<span><i style="background:' + l[1] + '">' + ic(l[0], '#fff', 10, 3) + '</i>' + l[2] + '</span>'; }).join('') + '<span style="flex-basis:100%;justify-content:center">The fill shows how many of the planned sets you did</span>'
     : '<span><i style="background:#C62F35">' + Math.min(2, vc.max) + '</i>' + cap(viceKind(vc).unit) + ' that ' + viceDayWord(vc) + '</span><span><i style="background:#8E1B20">' + (vc.max + 1) + '</i>Over your daily max</span><span>Tap a past day to log it</span>';
   return '<section class="card hcal" data-calswipe="' + which + '" data-cannext="' + (atNow ? 0 : 1) + '"><div class="seg" role="tablist" aria-label="Calendar range">' + ['Week', 'Month'].map(function (r) { return '<button role="tab" aria-selected="' + (r === range) + '" class="' + (r === range ? 'on' : '') + '" data-act="calRange" data-k="' + which + '|' + r + '">' + r + '</button>'; }).join('') + '</div>' +
     '<div style="display:flex;align-items:center;gap:4px"><button class="calnav" style="width:36px;height:36px" data-act="calPrev" data-k="' + which + '" aria-label="Previous ' + range.toLowerCase() + '">' + ic('back', '#111113', 14, 2.6) + '</button><span style="flex:1;text-align:center;font-size:15px;font-weight:800">' + label + '</span><button class="calnav' + (atNow ? ' off' : '') + '" style="width:36px;height:36px" data-act="calNext" data-k="' + which + '" aria-label="Next ' + range.toLowerCase() + '">' + ic('chev', atNow ? '#C9C9D0' : '#111113', 14, 2.6) + '</button></div>' +
     '<div class="calslide"><div class="calgrid calhead">' + 'MTWTFSS'.split('').map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</div>' +
-    '<div class="calgrid" role="img" aria-label="' + (which === 'ex' ? 'Workouts' : esc(vc.name) + ' per day') + ' for ' + label + '"' + (which === 'vice' ? ' role="group"' : '') + ' style="row-gap:6px">' + cells + '</div></div>' +
+    '<div class="calgrid" role="group" aria-label="' + (which === 'ex' ? 'Workouts' : esc(vc.name) + ' per day') + ' for ' + label + '" style="row-gap:' + (which === 'ex' ? 2 : 6) + 'px">' + cells + '</div></div>' +
     '<div class="hclegend">' + legend + '</div></section>';
 }
+function exTitle(w) { return w.kind === 'cardio' ? (w.type || 'Cardio') : liftShort(w.kind); }
 V.exercise = function () {
   var w = weekStats(), g = S.goals, tk = todayKey(), d = peek(tk), nl = nextLift(), m = monday(new Date());
   var split = ['push', 'pull', 'legs', 'cardio'].map(function (k) {
@@ -727,9 +799,10 @@ V.exercise = function () {
     var label = k === 'cardio' ? 'Cardio' : liftShort(k);
     return '<a href="#preview/' + k + '" class="tile" aria-label="Preview ' + esc(label) + ', ' + sub + '" style="padding:12px 10px;display:flex;flex-direction:column;gap:4px;min-height:84px;justify-content:space-between;background:' + (done ? '#F2622E' : '#fff') + ';border:' + (next ? '2px solid #F2622E' : done ? 'none' : '1px solid #E3E3E8') + ';color:' + (done ? '#fff' : '#111113') + '"><span style="font-size:' + (label.length > 7 ? 13 : 15) + 'px;font-weight:800;line-height:1.15;overflow-wrap:anywhere">' + esc(label) + '</span><span class="small" style="font-weight:600;color:' + (done ? '#fff' : next ? '#B5400F' : '#5F5F66') + '">' + sub + '</span></a>';
   }).join('');
-  var hist = [];
-  w.keys.forEach(function (k) { var x = peek(k); if (x) x.workouts.forEach(function (y) { hist.push({ k: k, w: y }); }); });
+  var hist = [], lk = weekKeys(exListWeek()), thisWk = lk[0] === w.keys[0], ls = parseKey(lk[0]), le = parseKey(lk[6]);
+  lk.forEach(function (k) { var x = peek(k); if (x) x.workouts.slice().sort(function (a, b) { return a.t - b.t; }).forEach(function (y) { hist.push({ k: k, w: y }); }); });
   hist.reverse();
+  var lab = thisWk ? 'This week' : MON[ls.getMonth()] + ' ' + ls.getDate() + ' – ' + (le.getMonth() !== ls.getMonth() ? MON[le.getMonth()] + ' ' : '') + le.getDate();
   var active = S.active;
   return '<div class="screen">' + hdr('Exercise', '', 'Week of ' + MON[m.getMonth()] + ' ' + m.getDate()) +
     (active ? '<a href="#workout/' + active.kind + '" class="banner" style="background:#FDE3D8;color:#9A3509"><b>' + esc(liftName(active.kind)) + ' in progress.</b> Tap to go back to it.</a>' : '') +
@@ -740,15 +813,32 @@ V.exercise = function () {
     }).join('') + '</div>' +
     habitCal('ex') +
     '<h2 class="sec-label">Start a workout</h2><div class="grid4" style="gap:8px">' + split + '</div><p class="note" style="margin-top:-6px">Tap one to preview it, then start from there.</p>' +
-    '<h2 class="sec-label">This week</h2><section class="card list">' + (hist.length ? hist.map(function (h) {
-      var y = h.w, dn = DOW[parseKey(h.k).getDay()];
-      var sub = y.kind === 'cardio' ? (y.type || 'Cardio') + (y.dist ? ' · ' + dist(y.dist) : '') + ' · ' + Math.round(y.min) + ' min' : (y.ex && y.ex.length ? y.ex.map(function (e) { return e.name; }).slice(0, 4).join(', ') : 'Quick log') + (y.min ? ' · ' + Math.round(y.min) + ' min' : '');
-      var sets = y.ex ? sum(y.ex, function (e) { return e.sets.filter(function (s) { return s.done; }).length; }) : 0;
-      var title = (y.kind === 'cardio' ? (y.type || 'Cardio') : liftShort(y.kind)) + ' · ' + dn;
-      return '<div class="row"><div class="grow"><span class="t">' + esc(title) + '</span><span class="s">' + esc(sub) + '</span></div>' + (sets || y.planned ? '<span class="small" style="font-weight:700;white-space:nowrap">' + sets + (y.planned ? '/' + y.planned : '') + ' sets</span>' : '') + '<button class="round" style="width:40px;height:40px;box-shadow:none;background:#F4F4F6" data-act="delWorkout" data-k="' + h.k + '|' + y.id + '" aria-label="Delete ' + esc(title) + '">' + ic('trash', '#5F5F66', 15) + '</button></div>';
-    }).join('') : '<div class="empty">No workouts yet this week.</div>') + '</section></div>';
+    '<div class="exhead"><h2 class="sec-label" style="margin:0">' + lab + '</h2>' + (thisWk ? '' : '<button data-act="exThis">Back to this week</button>') + '</div><section class="card list exlist">' + (hist.length ? hist.map(function (h) {
+      var y = h.w, dt = parseKey(h.k), c = setsOf(y), title = exTitle(y) + ' · ' + DOW[dt.getDay()] + (thisWk ? '' : ' ' + dt.getDate());
+      var sub = y.kind === 'cardio' ? (y.dist ? dist(y.dist) + ' · ' : '') + 'finished ' + fmtTime(y.t) : (y.ex && y.ex.length ? y.ex.map(function (e) { return e.name; }).slice(0, 2).join(', ') : 'Quick log') + (y.min ? ' · ' + Math.round(y.min) + ' min' : '');
+      return '<div class="row' + (h.k === UI.exSel ? ' sel' : '') + '"><button class="exopen" data-act="exOpen" data-k="' + h.k + '|' + y.id + '" aria-label="Edit ' + esc(title) + '">' + gauge(y, 34, 15) + '<span class="grow"><span class="t">' + esc(title) + '</span><span class="s">' + esc(sub) + '</span></span><span style="font-size:13px;font-weight:700;color:#5F5F66;white-space:nowrap">' + (y.kind === 'cardio' ? Math.round(y.min) + ' min' : c.t ? c.d + '/' + c.t + ' sets' : '') + '</span></button><button class="extrash" data-act="delWorkout" data-k="' + h.k + '|' + y.id + '" aria-label="Delete ' + esc(title) + '">' + ic('trash', '#6B6B72', 17) + '</button></div>';
+    }).join('') : '<div class="empty">No workouts logged this week.</div>') + '</section>' + (hist.length ? '<p class="note" style="margin-top:-6px">Tap a workout to fix its day, time or sets.</p>' : '') + '</div>';
 };
 
+/* v0.5-03/04: edit a past workout; works on a copy until Save changes */
+SHEET.workout = {
+  label: 'Edit workout',
+  body: function (u) {
+    var w = u.w, C = w.kind === 'cardio', c = setsOf(w);
+    return '<div style="display:flex;align-items:center;gap:12px;margin:0 4px"><span id="edG">' + gauge(w, 48, 21) + '</span><div style="min-width:0"><h1 style="margin:0;font-size:24px;font-weight:800;letter-spacing:-.02em">' + esc(C ? (w.type || 'Cardio') : liftName(w.kind)) + '</h1><span id="edN" class="small muted" style="font-size:13px;font-weight:600">' + (C ? 'Cardio' : c.d + ' of ' + c.t + ' sets done') + '</span></div></div>' +
+      '<div class="wgrid3">' + whenField('Day', 'date', u.day, 'edDay', ' max="' + todayKey() + '"') + whenField('Finished at', 'time', u.time, 'edTime') + whenField('Minutes', 'number', u.min, 'edMin', ' inputmode="numeric" min="0" max="1440"') + '</div>' +
+      (C ? '<div role="radiogroup" aria-label="Type" class="grid4" style="gap:8px">' + ['Run', 'Walk', 'Bike', 'Other'].map(function (t) { var on = t === w.type; return '<button class="pill" role="radio" aria-checked="' + on + '" style="height:44px;border-radius:22px;background:' + (on ? '#B5400F' : '#fff') + ';color:' + (on ? '#fff' : '#111113') + ';border:' + (on ? 'none' : '1px solid #E3E3E8') + '" data-act="edType" data-k="' + t + '">' + t + '</button>'; }).join('') + '</div>' + whenField('Distance (' + S.settings.units.dist + ')', 'number', u.dist, 'edDist', ' inputmode="decimal" min="0" step="any" placeholder="0.0"') :
+        (w.ex || []).map(function (e, i) {
+          var dn = e.sets.filter(function (q) { return q.done; }).length;
+          return '<div class="edex"><div class="edh"><h3>' + esc(e.name) + '</h3><span style="color:' + (dn === e.sets.length ? '#B5400F' : '#5F5F66') + '">' + dn + '/' + e.sets.length + '</span></div>' + e.sets.map(function (q, j) {
+            var k = i + '|' + j, l = esc(e.name) + ' set ' + (j + 1);
+            return '<div class="edset' + (q.done ? ' on' : '') + '"><b>' + (j + 1) + '</b><label><input inputmode="numeric" value="' + esc(q.r) + '" data-in="edR" data-k="' + k + '" aria-label="' + l + ' reps"><i>reps</i></label><label><input inputmode="decimal" value="' + esc(q.w) + '" data-in="edW" data-k="' + k + '" aria-label="' + l + ' pounds"><i>lbs</i></label><button data-act="edDone" data-k="' + k + '" aria-pressed="' + !!q.done + '" aria-label="' + l + ' done">' + ic('check', q.done ? '#fff' : '#8A8A92', 18, 3) + '</button></div>';
+          }).join('') + '</div>';
+        }).join('')) +
+      '<button class="btn stick" data-act="edSave">Save changes</button>';
+  }
+};
+function lastOfKind(kind) { var best = null; Object.keys(S.days).forEach(function (k) { S.days[k].workouts.forEach(function (w) { if (w.kind === kind && !w.quick && (!best || w.t > best.t)) best = w; }); }); return best; }
 function liftPlan(kind) {
   var last = S.lastLift[kind];
   if (last && last.length) return last.map(function (e) { return { name: e.name, raise: false, raiseToday: !!e.raise, lastW: e.sets && e.sets[0] ? e.sets[0].w : '', sets: e.sets.map(function (s) { return { w: s.w, r: s.r, done: false }; }) }; });
@@ -766,7 +856,7 @@ V.preview = function (params, kind) {
     var w = weekStats(), type = (S.activeCardio && S.activeCardio.type) || UI.cardioType || 'Run', lastC = null;
     Object.keys(S.days).sort().forEach(function (k) { S.days[k].workouts.forEach(function (x) { if (x.kind === 'cardio' && !x.quick) lastC = { k: k, w: x }; }); });
     var left = Math.max(0, S.goals.cardio - Math.round(w.cardio));
-    body = '<div class="grab"></div><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div style="display:flex;flex-direction:column;gap:2px"><h1 style="margin:0;font-size:24px;font-weight:800;letter-spacing:-.02em">Cardio</h1><span class="small muted" style="font-size:13px;font-weight:600">' + Math.round(w.cardio) + ' of ' + S.goals.cardio + ' min this week' + (left ? ' · ' + left + ' to go' : '') + '</span></div><button class="round" data-act="closeSheet" aria-label="Close">' + ic('close', '#111113', 18, 2.6) + '</button></div>' +
+    body = GRAB + '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div style="display:flex;flex-direction:column;gap:2px"><h1 style="margin:0;font-size:24px;font-weight:800;letter-spacing:-.02em">Cardio</h1><span class="small muted" style="font-size:13px;font-weight:600">' + Math.round(w.cardio) + ' of ' + S.goals.cardio + ' min this week' + (left ? ' · ' + left + ' to go' : '') + '</span></div></div>' +
       (S.activeCardio ? '' : '<div style="display:flex;gap:8px">' + ['Run', 'Walk', 'Bike', 'Other'].map(function (t) { var on = t === type; return '<button class="pill" style="flex:1;height:44px;background:' + (on ? '#B5400F' : '#fff') + ';color:' + (on ? '#fff' : '#111113') + ';border:' + (on ? 'none' : '1px solid #E3E3E8') + '" data-act="cardioType" data-k="' + t + '">' + t + '</button>'; }).join('') + '</div>') +
       '<section class="card list"><div class="row"><span class="grow t" style="font-weight:600;color:#3A3A40">Last session</span><span style="font-size:14px;font-weight:800">' + (lastC ? esc(lastC.w.type || 'Cardio') + ' · ' + DOW[parseKey(lastC.k).getDay()] + (lastC.w.dist ? ' · ' + dist(lastC.w.dist) : '') + ' · ' + Math.round(lastC.w.min) + ' min' : 'None yet') + '</span></div><div class="row"><span class="grow t" style="font-weight:600;color:#3A3A40">Distance and steps</span><span class="small muted" style="font-weight:700">Type distance for now</span></div></section>' +
       (S.activeCardio ? '<a class="btn" href="' + (fromLog() ? fl('#cardio') : '#cardio') + '">' + ic('play', '#fff', 20, 2.4) + 'Back to ' + esc(S.activeCardio.type || 'cardio').toLowerCase() + '</a>' : '<button class="btn" data-act="startCardio">' + ic('play', '#fff', 20, 2.4) + 'Start ' + type.toLowerCase() + '</button>');
@@ -774,7 +864,7 @@ V.preview = function (params, kind) {
     if (!DEFAULT_LIFTS[kind]) return V.exercise();
     var live = S.active && S.active.kind === kind, plan = live ? S.active.ex : liftPlan(kind);
     var nSets = sum(plan, function (e) { return e.sets.length; }), ld = lastLiftDate(kind);
-    body = '<div class="grab"></div><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div style="display:flex;flex-direction:column;gap:2px;min-width:0"><h1 style="margin:0;font-size:24px;font-weight:800;letter-spacing:-.02em">' + esc(liftName(kind)) + '</h1><span class="small muted" style="font-size:13px;font-weight:600">' + DEFAULT_LIFTS[kind].focus + '</span></div><button class="round" data-act="closeSheet" aria-label="Close">' + ic('close', '#111113', 18, 2.6) + '</button></div>' +
+    body = GRAB + '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div style="display:flex;flex-direction:column;gap:2px;min-width:0"><h1 style="margin:0;font-size:24px;font-weight:800;letter-spacing:-.02em">' + esc(liftName(kind)) + '</h1><span class="small muted" style="font-size:13px;font-weight:600">' + DEFAULT_LIFTS[kind].focus + '</span></div></div>' +
       '<div class="pills"><span class="chip" style="background:#FDE3D8;color:#9A3509;box-shadow:none;font-weight:700">' + plan.length + ' exercises</span><span class="chip" style="font-weight:700">' + nSets + ' sets</span>' + (ld ? '<span class="chip">Last: ' + DOW[ld.getDay()] + ', ' + MON[ld.getMonth()] + ' ' + ld.getDate() + '</span>' : '') + (live ? '<span class="chip" style="background:#F2622E;color:#fff">In progress</span>' : '') + '</div>' +
       '<section class="card list">' + (plan.length ? plan.map(function (e) {
         var reps = e.sets.length && e.sets[0].r ? e.sets[0].r : '—', wt = e.sets.length && e.sets[0].w ? e.sets[0].w : '';
@@ -808,7 +898,7 @@ V.workout = function (params, kind) {
         e.sets.map(function (s, si) {
           return '<tr class="setrow' + (s.done ? ' done' : '') + '" data-swipe="' + ei + '|' + si + '"><td style="font-weight:700;color:#5F5F66">' + (si + 1) + '</td><td><input inputmode="numeric" value="' + esc(s.r) + '" placeholder="—" data-in="set.r" data-k="' + ei + '|' + si + '" aria-label="Reps, set ' + (si + 1) + '"></td><td><input inputmode="decimal" value="' + esc(s.w) + '" placeholder="—" data-in="set.w" data-k="' + ei + '|' + si + '" aria-label="Weight, set ' + (si + 1) + '"></td><td><button class="chk' + (s.done ? ' on' : '') + '" data-act="setDone" data-k="' + ei + '|' + si + '" aria-pressed="' + s.done + '" aria-label="Set ' + (si + 1) + ' done">' + ic('check', s.done ? '#fff' : '#B8B8BF', 18, 3) + '</button></td></tr>';
         }).join('') + '</tbody></table>' +
-        '<div style="display:flex;justify-content:space-between;align-items:center"><button class="pill" style="border:none;background:#FDE3D8;color:#9A3509" data-act="addSet" data-k="' + ei + '">+ Add set</button>' +
+        '<div style="display:flex;justify-content:space-between;align-items:center"><button class="raisebtn" data-act="addSet" data-k="' + ei + '" aria-label="Add a set to ' + esc(e.name) + '">' + ic('plus', '#5F5F66', 14, 2.8) + 'Add set</button>' +
         '<button class="raisebtn' + (e.raise ? ' on' : '') + '" data-act="toggleRaise" data-k="' + ei + '" aria-pressed="' + !!e.raise + '" aria-label="Raise ' + esc(e.name) + ' weight next time">' + ic('up', e.raise ? '#fff' : '#5F5F66', 14, 2.8) + 'Raise</button></div></section>';
     }).join('') +
     '<p class="note">Swipe a set left to delete it. Tap ALL to check every set. Tap an exercise name to rename it. Press and hold an exercise, then drag to reorder. Turn on Raise to get a heavier suggestion next time.</p>' +
@@ -891,22 +981,79 @@ V.health = function () {
 };
 
 /* Journal */
-V.journal = function () {
-  var w = weekStats(), g = S.goals, tk = todayKey();
-  var vals = w.keys.map(function (k) { return journalOn(k).length > 0; });
-  var todayE = journalOn(tk).filter(function (e) { return e.text; }).slice(-1)[0];
-  var earlier = S.journal.filter(function (e) { return e.text && (!todayE || e.id !== todayE.id); }).slice().reverse().slice(0, 30);
-  var wc = function (t) { t = (t || '').trim(); return t ? t.split(/\s+/).length : 0; };
+function noteRow(e, opt) {
+  var f = folderOf(e), sub = opt === 'folder' ? noteBody(e) : f.name + (e.chap ? ' · ' + e.chap : '') + (noteBody(e) ? ' · ' + noteBody(e) : '');
+  return '<a href="#journal-note?id=' + e.id + '" class="nrow" data-hold="jPin" data-k="' + e.id + '">' + (opt === 'folder' ? '' : fBadge(f, 34, 11, 18)) + '<span class="nt"><b>' + esc(noteTitle(e)) + '</b>' + (sub ? '<i>' + esc(sub) + '</i>' : '') + '</span>' + (opt === 'folder' && e.pin ? ic('pin', '#6233D6', 13, 2.4) : '') + '<em>' + noteWhen(e) + '</em></a>';
+}
+function noteList(a, opt) { return '<section class="card list">' + a.map(function (e) { return swRow('note|' + e.id, 'Delete', noteRow(e, opt), opt === 'folder' ? e.id : null); }).join('') + '</section>'; }
+function jResults() {
+  var q = (UI.jq || '').trim().toLowerCase(), hit = notes().filter(function (e) { return (noteTitle(e) + ' ' + (e.text || '') + ' ' + folderOf(e).name + ' ' + (e.chap || '')).toLowerCase().indexOf(q) >= 0; });
+  return '<h2 class="jh">' + hit.length + (hit.length === 1 ? ' note' : ' notes') + ' with “' + esc((UI.jq || '').trim()) + '”</h2>' + (hit.length ? noteList(hit) : '<section class="card"><span class="muted" style="font-size:14px">Try another word, or a folder name.</span></section>');
+}
+V.journal = function () { // v0.5-17/20
+  UI.jback = 'journal';
+  var w = weekStats(), g = S.goals, left = g.journal - w.journal, all = notes(), pins = all.filter(function (e) { return e.pin; }), rec = all.filter(function (e) { return !e.pin; }).slice(0, 6), tk = todayKey();
+  var on = !!(UI.jq || '').trim();
   return '<div class="screen">' + hdr('Journal') +
-    '<section class="card" style="display:flex;align-items:center;gap:16px">' + ring(72, 28, 9, '#8B5CF6', w.journal / g.journal, 0.16, '<text x="36" y="42" text-anchor="middle" font-family="Inter,sans-serif" font-size="17" font-weight="800" fill="#111113">' + w.journal + '/' + g.journal + '</text>') +
-    '<div style="flex:1;display:flex;flex-direction:column;gap:8px"><span style="font-size:15px;font-weight:700">This week</span><span class="small muted">' + (w.journal >= g.journal ? 'Weekly goal reached.' : (g.journal - w.journal) + ' more entr' + (g.journal - w.journal === 1 ? 'y' : 'ies') + ' to hit your goal') + '</span>' + weekDots(vals, '#8B5CF6') + '</div></section>' +
-    (todayE ? '<a href="#journal-new?id=' + todayE.id + '" class="card" style="display:flex;flex-direction:column;gap:6px"><span class="small muted" style="font-weight:600">Today · ' + fmtTime(todayE.t) + ' · ' + wc(todayE.text) + ' words</span><span style="font-size:15px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">' + esc(todayE.text) + '</span><span class="small" style="font-weight:700;color:#6233D6">Keep writing</span></a>' : '') +
-    '<div style="display:flex;justify-content:space-between;align-items:baseline"><h2 class="sec-label">Earlier</h2>' + (earlier.length ? '<span class="small muted" style="margin-right:4px">Swipe left to delete</span>' : '') + '</div><section class="card list">' + (earlier.length ? earlier.map(function (e) {
-      var dt = parseKey(e.date);
-      return swRow('journal|' + e.id, 'Delete', '<a href="#journal-past?id=' + e.id + '" class="row" style="min-height:64px"><div style="width:40px;display:flex;flex-direction:column;align-items:center"><span class="small muted" style="font-weight:700;font-size:10px">' + DOW[dt.getDay()].toUpperCase() + '</span><span style="font-size:18px;font-weight:800">' + dt.getDate() + '</span></div><div class="grow"><span style="font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(e.text.split('\n')[0]) + '</span><span class="s">' + wc(e.text) + ' words</span></div></a>');
-    }).join('') : '<div class="empty">Past entries show up here.</div>') + '</section></div>' +
-    '<div class="bottom"><a href="#journal-new" class="btn" style="background:#6233D6">' + ic('pen', '#fff', 18) + 'New entry</a></div>';
+    '<label class="search jsearch">' + ic('search', '#5F5F66', 18) + '<input aria-label="Search all notes" type="search" value="' + esc(UI.jq || '') + '" placeholder="Search every folder" data-in="jq" autocomplete="off"><button data-act="jClear" aria-label="Clear search" id="jx"' + (on ? '' : ' hidden') + '>' + ic('close', '#5F5F66', 16, 2.6) + '</button></label>' +
+    '<div id="jres" class="jstack"' + (on ? '' : ' hidden') + '>' + (on ? jResults() : '') + '</div>' +
+    '<div id="jhome" class="jstack"' + (on ? ' hidden' : '') + '><section class="card" style="display:flex;align-items:center;gap:14px;padding:12px 16px">' + ring(48, 19, 6, '#8B5CF6', w.journal / g.journal, 0.16, '<text x="24" y="28.5" text-anchor="middle" font-family="Inter,sans-serif" font-size="12" font-weight="800" fill="#111113">' + w.journal + '/' + g.journal + '</text>') +
+    '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:600;color:#3A3A40">' + (left <= 0 ? 'Weekly goal reached' : left + ' more day' + (left === 1 ? '' : 's') + ' to hit your goal') + '</span><div class="jweek">' + w.keys.map(function (k, i) {
+      var did = journalOn(k).length > 0; return '<span' + (k === tk ? ' class="now"' : '') + '><i style="background:' + (did ? '#8B5CF6' : k < tk ? '#E9E9EE' : '#fff') + ';border:' + (did || k < tk ? 'none' : '1.5px dashed #C9C9D0') + '"></i>' + 'MTWTFSS'[i] + '</span>';
+    }).join('') + '</div></div></section>' +
+    '<div class="jhead"><h2 class="jh">Folders</h2><button class="jnew" data-act="jNewFolder">' + ic('plus', '#5B2FC9', 14, 3) + 'New folder</button></div>' +
+    '<div class="grid2" style="gap:10px">' + S.folders.map(function (f) { var c = all.filter(function (e) { return folderOf(e) === f; }).length; return '<a href="#journal-folder?id=' + f.id + '" class="ftile" aria-label="' + esc(f.name) + ', ' + c + ' note' + (c === 1 ? '' : 's') + '"><span>' + fBadge(f, 36, 12, 20) + '<b>' + c + '</b></span><em>' + esc(f.name) + '</em></a>'; }).join('') + '</div>' +
+    (pins.length ? '<h2 class="jh">' + ic('pin', '#5F5F66', 14, 2.4) + 'Pinned</h2>' + noteList(pins) : '') +
+    '<div class="jhead"><h2 class="jh">Recent</h2>' + (rec.length ? '<span class="small muted">Swipe left to delete</span>' : '') + '</div>' + (rec.length ? noteList(rec) : '<section class="card"><div class="empty">Notes you write show up here.</div></section>') + '</div></div>' +
+    '<div class="bottom"><a href="#journal-new" class="btn" style="background:#6233D6">' + ic('pen', '#fff', 20) + 'New note</a><button class="btn light sq" data-act="jDictate" aria-label="Dictate a note">' + ic('mic', '#111113', 22) + '</button></div>';
 };
+V['journal-folder'] = function (params) { // v0.5-18
+  var f = folder(params.id); if (!f) return V.journal();
+  UI.jback = 'journal-folder?id=' + f.id;
+  var all = notes().filter(function (e) { return folderOf(e) === f; }), tab = f.chapters.indexOf(UI.jtab) >= 0 ? UI.jtab : 'All', shut = UI.jshut || (UI.jshut = {}), groups = [];
+  if (f.chapters.length) {
+    groups = f.chapters.map(function (c) { return [c, all.filter(function (e) { return e.chap === c; })]; });
+    var rest = all.filter(function (e) { return f.chapters.indexOf(e.chap) < 0; }); if (rest.length) groups.unshift(['No chapter', rest]);
+    if (tab !== 'All') groups = groups.filter(function (x) { return x[0] === tab; });
+  } else if (f.id === 'daily') all.forEach(function (e) { var d = parseKey(e.date), m = MONL[d.getMonth()] + ' ' + d.getFullYear(), G = groups[groups.length - 1]; if (!G || G[0] !== m) groups.push(G = [m, []]); G[1].push(e); });
+  else if (all.length) groups = [['', all]];
+  var nc = f.chapters.length;
+  return '<div class="screen"><header class="hdr"><a class="round" href="#journal" aria-label="Back to Journal">' + ic('back', '#111113', 20, 2.4) + '</a>' + fBadge(f, 36, 12, 20) + '<div style="flex:1;min-width:0;display:flex;flex-direction:column"><h1 style="font-size:22px">' + esc(f.name) + '</h1><span class="small muted" style="font-weight:600">' + all.length + ' note' + (all.length === 1 ? '' : 's') + (nc ? ' · ' + nc + ' chapter' + (nc === 1 ? '' : 's') : '') + '</span></div><button class="round" data-act="jEditFolder" data-k="' + f.id + '" aria-label="Folder options">' + ic('dots', '#111113', 20, 3.2) + '</button></header>' +
+    '<div class="jtabs">' + (nc ? ['All'].concat(f.chapters) : []).map(function (t) { return '<button class="' + (t === tab ? 'on' : '') + '" aria-pressed="' + (t === tab) + '" data-act="jTab" data-k="' + esc(t) + '">' + esc(t) + '</button>'; }).join('') + '<button class="add_" data-act="jAddChapter" data-k="' + f.id + '">+ Chapter</button></div>' +
+    (groups.length ? groups.map(function (G) {
+      var key = f.id + '|' + G[0], open = !shut[key];
+      return '<div style="display:flex;flex-direction:column;gap:6px">' + (G[0] ? '<button class="jchap" aria-expanded="' + open + '" data-act="jShut" data-k="' + esc(key) + '"><b>' + esc(G[0]) + '</b><span>' + G[1].length + '</span><i style="transform:' + (open ? 'none' : 'rotate(-90deg)') + '">' + ic('down', '#5F5F66', 14, 2.6) + '</i></button>' : '') +
+        (open || !G[0] ? (G[1].length ? noteList(G[1], 'folder') : '<section class="card"><span class="small muted">Nothing here yet.</span></section>') : '') + '</div>';
+    }).join('') + (all.length ? '<p class="note">Swipe a note left to move or delete it. Press and hold to pin it.</p>' : '') : '<section class="card"><div class="empty">No notes in here yet.</div></section>') + '</div>' +
+    '<div class="bottom"><a href="#journal-new?folder=' + f.id + (tab !== 'All' ? '&chap=' + encodeURIComponent(tab) : '') + '" class="btn" style="background:#6233D6">' + ic('pen', '#fff', 20) + '<span class="qlabel" style="font-size:16px">New note in ' + esc(tab !== 'All' ? tab : f.name) + '</span></a></div>';
+};
+/* folder sheet: create or edit */
+SHEET.folder = {
+  label: 'Folder',
+  body: function (u) {
+    var D = u.id === 'daily';
+    return sheetHead(u.id ? 'Edit folder' : 'New folder') +
+      '<div style="display:flex;align-items:center;gap:12px">' + fBadge(u, 52, 16, 26) + '<input class="sinput" aria-label="Folder name" placeholder="Folder name" maxlength="24" value="' + esc(u.name) + '" data-in="fName"></div>' +
+      '<div role="radiogroup" aria-label="Color" class="fcolors">' + JCOLORS.map(function (c, i) { return '<button role="radio" aria-checked="' + (i === u.color) + '" aria-label="' + c[0] + '" data-act="fColor" data-k="' + i + '"><span style="background:' + c[1] + '"></span></button>'; }).join('') + '</div>' +
+      '<div role="radiogroup" aria-label="Icon" class="ficons">' + Object.keys(JICONS).map(function (k) { return '<button role="radio" aria-checked="' + (k === u.icon) + '" aria-label="' + JICONS[k][0] + '" data-act="fIcon" data-k="' + k + '">' + jic(k, '#3A3A40', 22) + '</button>'; }).join('') + '</div>' +
+      '<section class="card list" style="border-radius:20px"><div class="row" style="min-height:60px"><div class="grow"><span class="t">Start notes as checklists</span><span class="s">Good for shopping and packing</span></div>' + toggleEl(u.list, 'fList') + '</div><div class="row" style="min-height:60px"><div class="grow"><span class="t">Count toward journal goal</span><span class="s">A note in here closes that day\'s Journal ring</span></div>' + toggleEl(u.goal, 'fGoal') + '</div></section>' +
+      (u.id && u.chapters.length ? '<section class="card list" style="border-radius:20px">' + u.chapters.map(function (c, i) { return '<div class="row chrow"><input aria-label="Chapter ' + (i + 1) + ' name" maxlength="24" value="' + esc(c.name) + '" data-in="fChap" data-k="' + i + '"><button data-act="fChapUp" data-k="' + i + '" aria-label="Move ' + esc(c.name) + ' up"' + (i ? '' : ' disabled') + '>' + ic('up', '#5F5F66', 16, 2.4) + '</button><button data-act="fChapDel" data-k="' + i + '" aria-label="Remove chapter ' + esc(c.name) + '">' + ic('trash', '#5F5F66', 16) + '</button></div>'; }).join('') + '</section>' : '') +
+      '<button class="btn" style="background:#6233D6" data-act="fSave">' + (u.id ? 'Save changes' : 'Create folder') + '</button>' +
+      (u.id && !D ? '<button class="small" style="font-weight:700;color:#B3262C;align-self:center;padding:10px" data-act="fDelete">Delete folder</button>' : '');
+  }
+};
+SHEET.move = { // v0.5-19
+  label: 'Choose a folder',
+  body: function (u) {
+    var e = u.note, cur = folderOf(e).id, out = [];
+    S.folders.forEach(function (f) {
+      out.push(['<button class="mvrow" data-act="mvPick" data-k="' + f.id + '|" aria-pressed="' + (cur === f.id && !e.chap) + '">' + fBadge(f, 34, 11, 18) + '<span>' + esc(f.name) + '</span>', cur === f.id && !e.chap]);
+      f.chapters.forEach(function (c) { out.push(['<button class="mvrow sub" data-act="mvPick" data-k="' + f.id + '|' + esc(c) + '" aria-pressed="' + (cur === f.id && e.chap === c) + '"><span>' + esc(c) + '</span>', cur === f.id && e.chap === c]); });
+    });
+    return sheetHead(u.fresh ? 'Save in' : 'Move to') + '<section class="card list">' + out.map(function (o) { return o[0] + (o[1] ? ic('check', '#6233D6', 18, 3) : '') + '</button>'; }).join('') + '</section>';
+  }
+};
+function folderChip(e, act) { var f = folderOf(e); return '<button class="fchip" style="background:' + fTint(f) + ';color:' + fCol(f) + '" data-act="' + act + '" data-k="' + e.id + '" aria-label="In ' + esc(f.name + (e.chap ? ', ' + e.chap : '')) + '. Change folder">' + jic(f.icon, fCol(f), 17, 2.2) + '<span>' + esc(f.name + (e.chap ? ' · ' + e.chap : '')) + '</span>' + ic('down', fCol(f), 12, 3) + '</button>'; }
 /* v0.3-13: prompts from today's activity, rule-based */
 function journalSuggestions(k) {
   var d = peek(k), out = [], g = S.goals, y = peek(keyOf(addDays(parseKey(k), -1)));
@@ -932,33 +1079,45 @@ function promptBox(e) {
     sug.map(function (s, i) { var on = !e.general && e.prompt === s.q; return '<button class="jchip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-act="pickPrompt" data-k="' + i + '"><span class="dot" style="width:8px;height:8px;background:' + s.color + '"></span><span style="flex:1;display:flex;flex-direction:column;gap:1px"><span style="font-size:11px;font-weight:700;color:#5F5F66">' + esc(s.why) + '</span><span style="font-size:14px;font-weight:600;line-height:1.35">' + esc(s.q) + '</span></span></button>'; }).join('') +
     (e.general ? '<span style="padding:2px 4px;font-size:14px;font-weight:600;color:#26262B" id="prompt">' + esc(e.prompt) + '</span>' : '') + '</section>';
 }
-V['journal-new'] = function (params) {
-  var e = params.id ? S.journal.filter(function (x) { return x.id === params.id; })[0] : null;
-  if (!e) { e = UI.draft; if (!e || e.saved) { e = UI.draft = { id: uid(), date: todayKey(), t: Date.now(), text: '', prompt: PROMPTS[Math.floor(Date.now() / 864e5) % PROMPTS.length] }; } }
+V['journal-new'] = function (params) { // v0.5-19
+  var e = params.id ? noteBy(params.id) : null;
+  if (!e) {
+    e = UI.draft; var f0 = folder(params.folder) || folder('daily');
+    if (!e || noteBy(e.id) || UI.draftFor !== location.hash) { e = UI.draft = { id: uid(), date: todayKey(), t: Date.now(), text: '', title: '', folder: f0.id, chap: f0.chapters.indexOf(params.chap) >= 0 ? params.chap : '', kind: f0.list ? 'list' : 'text', prompt: f0.id === 'daily' ? PROMPTS[Math.floor(Date.now() / 864e5) % PROMPTS.length] : '' }; UI.draftFor = location.hash; }
+  }
   UI.editing = e;
-  var dt = new Date(e.t), wc = e.text.trim() ? e.text.trim().split(/\s+/).length : 0;
-  return '<div class="screen">' + '<header class="hdr"><a class="round" href="#' + (fromLog() ? 'log' : 'journal') + '" aria-label="Back">' + ic('back', '#111113', 20, 2.4) + '</a><div style="flex:1;display:flex;flex-direction:column"><h1 style="font-size:20px">' + (params.id ? 'Entry' : 'New entry') + '</h1><span class="small muted">' + DOWL[dt.getDay()] + ', ' + MON[dt.getMonth()] + ' ' + dt.getDate() + ' · ' + fmtTime(e.t) + '</span></div><a href="#journal" class="pill" style="background:#6233D6;color:#fff;border:none">Done</a></header>' +
-    promptBox(e) +
-    '<section class="card"><textarea class="journal" placeholder="Start writing…" data-in="journal" aria-label="Journal entry">' + esc(e.text) + '</textarea></section>' +
-    '<div style="display:flex;justify-content:space-between;align-items:center;padding:0 4px"><span class="small muted"><span id="wc">' + wc + '</span> words · saved as you type</span><button class="pill" data-act="dictate" id="micBtn">' + ic('mic', '#111113', 16) + '&nbsp;Dictate</button></div></div>';
+  var dt = new Date(e.t), L = e.kind === 'list', back = fromLog() ? 'log' : params.view ? 'journal-note?id=' + e.id : (UI.jback || 'journal');
+  return '<div class="screen"><header class="hdr"><a class="round" href="#' + back + '" aria-label="Back">' + ic('back', '#111113', 20, 2.4) + '</a><div style="flex:1;min-width:0;display:flex;flex-direction:column"><h1 style="font-size:22px">' + (params.view ? 'Edit note' : 'New note') + '</h1><span class="small muted" style="font-weight:600">' + DOWL[dt.getDay()] + ', ' + MON[dt.getMonth()] + ' ' + dt.getDate() + ' · ' + fmtTime(e.t) + '</span></div><a href="#' + back + '" class="pill" style="height:44px;border-radius:22px;padding:0 18px;background:#6233D6;color:#fff;border:none">Done</a></header>' +
+    '<div style="display:flex;gap:8px;align-items:center;justify-content:space-between">' + folderChip(e, 'jMoveOpen') + '<div class="seg jkind" role="radiogroup" aria-label="Note type">' + [['text', 'Text'], ['list', 'Checklist']].map(function (k) { var on = (e.kind || 'text') === k[0]; return '<button role="radio" aria-checked="' + on + '" class="' + (on ? 'on' : '') + '" data-act="jKind" data-k="' + k[0] + '">' + k[1] + '</button>'; }).join('') + '</div></div>' +
+    (folderOf(e).id === 'daily' && !L ? promptBox(e) : '') +
+    '<section class="card" style="display:flex;flex-direction:column;gap:8px"><input class="plain jtitle" aria-label="Title" placeholder="Title (optional)" maxlength="80" value="' + esc(e.title || '') + '" data-in="jTitle"><textarea class="journal" placeholder="' + (L ? 'One item per line. Each line gets a checkbox. Add an amount after a comma, like Eggs, 18' : 'Start writing…') + '" data-in="journal" aria-label="' + (L ? 'Checklist items, one per line' : 'Note') + '">' + esc(e.text) + '</textarea></section>' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;padding:0 4px"><span class="small muted"><span id="wc">' + noteCount(e) + '</span> · saved as you type</span><button class="pill" data-act="dictate" id="micBtn">' + ic('mic', '#111113', 16) + '&nbsp;Dictate</button></div></div>';
 };
-V['journal-past'] = function (params) {
-  var e = S.journal.filter(function (x) { return x.id === params.id; })[0];
-  if (!e) return V.journal();
-  var dt = parseKey(e.date), d = peek(e.date), chips = [];
-  if (d) {
+function noteCount(e) { var c = e.kind === 'list' ? noteLines(e).length : words(e.text); return c + (e.kind === 'list' ? ' item' : ' word') + (c === 1 ? '' : 's'); }
+V['journal-past'] = function (params) { return V['journal-note'](params); };
+V['journal-note'] = function (params) { // read a note, or tick off a checklist
+  var e = noteBy(params.id); if (!e) return V.journal();
+  var dt = parseKey(e.date), L = e.kind === 'list', f = folderOf(e), day_ = DOW[dt.getDay()] + ', ' + MON[dt.getMonth()] + ' ' + dt.getDate(), named = (e.title || '').trim() || L, chips = [], d = peek(e.date);
+  if (d && f.id === 'daily' && !L) {
     d.workouts.forEach(function (w) { chips.push([cap(w.kind) + (w.kind === 'cardio' ? '' : ' day'), '#F2622E']); });
     if (d.sleep) chips.push([fmtDur(d.sleep.min) + ' sleep', '#4B47C9']);
     if (medMin(e.date)) chips.push([medMin(e.date) + ' min meditation', '#0FA294']);
     if (readMin(e.date)) chips.push([Math.round(readMin(e.date)) + ' min reading', '#2F7FE0']);
     if (d.drinks) chips.push([d.drinks + ' drink' + (d.drinks === 1 ? '' : 's'), '#E5484D']);
   }
-  var wc = e.text.trim() ? e.text.trim().split(/\s+/).length : 0;
-  return '<div class="screen">' + '<header class="hdr"><a class="round" href="#journal" aria-label="Back">' + ic('back', '#111113', 20, 2.4) + '</a><div style="flex:1;display:flex;flex-direction:column"><h1 style="font-size:20px">' + DOWL[dt.getDay()] + ', ' + MON[dt.getMonth()] + ' ' + dt.getDate() + '</h1><span class="small muted">' + fmtTime(e.t) + ' · ' + wc + ' words</span></div><a href="#journal-new?id=' + e.id + '" class="pill">Edit</a></header>' +
-    (e.prompt ? '<section class="card" style="background:#EBE3FD"><span class="small" style="font-weight:700;color:#6233D6">PROMPT</span><div style="font-size:15px;font-weight:700">' + esc(e.prompt) + '</div></section>' : '') +
-    '<section class="card" style="font-size:16px;line-height:1.6;white-space:pre-wrap">' + esc(e.text) + '</section>' +
-    (chips.length ? '<h2 class="sec-label">That day</h2><div class="pills">' + chips.map(function (c) { return '<span class="chip"><span class="dot" style="background:' + c[1] + '"></span>' + esc(c[0]) + '</span>'; }).join('') + '</div>' : '') +
-    '<button class="small" style="font-weight:700;color:#B3262C;align-self:center;padding:12px" data-act="delJournal" data-k="' + e.id + '">Delete entry</button></div>';
+  var edit = '#journal-new?id=' + e.id + '&view=1', body;
+  if (L) {
+    var items = e.items || [], done = items.filter(function (x) { return x.done; }), line = function (x) { var p = itemParts(x.t); return '<button class="ck' + (x.done ? ' on' : '') + '" aria-pressed="' + !!x.done + '" data-act="ckFlip" data-k="' + e.id + '|' + items.indexOf(x) + '"><i>' + (x.done ? ic('check', '#fff', 14, 3.4) : '') + '</i><span>' + esc(p[0]) + '</span>' + (p[1] ? '<em>' + esc(p[1]) + '</em>' : '') + '</button>'; };
+    body = '<div style="display:flex;align-items:center;gap:12px;margin:0 4px"><span class="ckbar"><span style="width:' + (items.length ? done.length / items.length * 100 : 0) + '%"></span></span><span style="font-size:13px;font-weight:700">' + noteLeft(e) + ' of ' + items.length + ' left</span></div>' +
+      '<section class="card list">' + items.filter(function (x) { return !x.done; }).map(line).join('') + '<form class="ckadd" data-form="ckAdd" data-k="' + e.id + '">' + ic('plus', '#6233D6', 22, 2.6) + '<input name="item" aria-label="Add an item" placeholder="Add an item" autocomplete="off" maxlength="120" data-in="ckDraft"><button>Add</button></form></section>' +
+      (done.length ? '<div class="jhead"><h2 class="jh">' + (f.id === 'lists' ? 'In the cart' : 'Done') + '</h2><button class="jlink" data-act="ckReset" data-k="' + e.id + '">' + (f.id === 'lists' ? 'Uncheck all for next week' : 'Uncheck all') + '</button></div><section class="card list">' + done.map(line).join('') + '</section>' : '');
+  } else body = (e.prompt && f.id === 'daily' ? '<section class="card" style="background:#EBE3FD;border-radius:16px;padding:10px 14px"><span style="font-size:11px;font-weight:700;color:#6233D6;letter-spacing:.04em">PROMPT</span><div style="font-size:14px;font-weight:600;color:#3A2A6B">' + esc(e.prompt) + '</div></section>' : '') +
+    '<section class="card" style="font-size:16px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere">' + esc(e.text) + '</section>' +
+    (chips.length ? '<h2 class="sec-label">That day</h2><div class="pills">' + chips.map(function (c) { return '<span class="chip"><span class="dot" style="background:' + c[1] + '"></span>' + esc(c[0]) + '</span>'; }).join('') + '</div>' : '');
+  return '<div class="screen" style="padding-bottom:calc(var(--safe-bot) + 40px)"><header class="hdr"><a class="round" href="#' + (UI.jback || 'journal-folder?id=' + f.id) + '" aria-label="Back">' + ic('back', '#111113', 20, 2.4) + '</a><div style="flex:1;min-width:0;display:flex;flex-direction:column"><h1 style="font-size:21px">' + (named ? esc(noteTitle(e)) : day_) + '</h1><span class="small muted">' + (named ? day_ + ' · ' : fmtTime(e.t) + ' · ') + noteCount(e) + '</span></div>' +
+    '<button class="round" data-act="jPin" data-k="' + e.id + '" aria-pressed="' + !!e.pin + '" aria-label="' + (e.pin ? 'Unpin from' : 'Pin to') + ' Journal">' + ic('pin', e.pin ? '#6233D6' : '#111113', 20, 2).replace('fill="none"', 'fill="' + (e.pin ? '#6233D6' : 'none') + '"') + '</button><a href="' + edit + '" class="pill" style="border:none">Edit</a></header>' +
+    folderChip(e, 'jMoveOpen') + body +
+    '<button class="small" style="font-weight:700;color:#B3262C;align-self:center;padding:12px" data-act="delJournal" data-k="' + e.id + '">Delete note</button></div>';
 };
 
 /* Reading */
@@ -982,8 +1141,26 @@ V.reading = function () {
     }).join('') +
     '<a href="#library" class="card" style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:15px;font-weight:700">Library</span><span class="small muted" style="display:flex;align-items:center;gap:4px">' + finished + ' book' + (finished === 1 ? '' : 's') + ic('chev', '#8A8A92', 16) + '</span></a>' +
     '<a href="#reading-week" class="card" aria-label="This week, see sessions" style="display:block"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px"><h2 style="margin:0;font-size:15px;font-weight:700;display:flex;align-items:center;gap:4px">This week' + ic('chev', '#8A8A92', 14, 2.6) + '</h2><span class="small muted">' + Math.round(weekMin) + ' min · ' + onGoal + ' day' + (onGoal === 1 ? '' : 's') + ' on goal</span></div>' + bars(days, 110) + '</a></div>' + // v0.3-21
-    '<div class="bottom"><a href="#reading-session" class="btn" style="background:#1F63B8">' + (S.activeRead && S.activeRead.started ? 'Back to reading timer' : 'Start reading timer') + '</a></div>';
+    '<div class="bottom"><a href="#reading-session" class="btn rbtn" style="flex:1.38;background:#1F63B8">' + ic('timer', '#fff', 20, 2.4) + (S.activeRead && S.activeRead.started ? 'Back to timer' : 'Start reading timer') + '</a><button class="btn rbtn" style="background:#BBD5F7;color:#123F78" data-act="readManual">' + ic('quill', '#123F78', 20) + 'Manual entry</button></div>'; // v0.5-13
 };
+/* v0.5-14: add reading done without the timer */
+SHEET.manual = {
+  label: 'Manual entry',
+  body: function (u) {
+    var bs = S.currentBooks.map(book).filter(Boolean), b = book(u.book);
+    return sheetHead('Manual entry', 'Add reading you did without the timer') +
+      (bs.length ? '<div role="radiogroup" aria-label="Book" class="grid2" style="gap:8px">' + bs.map(function (x) { var on = x.id === u.book; return '<button class="mbook' + (on ? ' on' : '') + '" role="radio" aria-checked="' + on + '" data-act="mBook" data-k="' + x.id + '">' + bookCover(x, 26, 38) + '<span style="min-width:0;display:flex;flex-direction:column;gap:1px"><b>' + esc(x.title) + '</b><i>On page ' + (x.page || 0) + '</i></span></button>'; }).join('') + '</div>' : '') +
+      '<div class="grid2" style="gap:10px">' + whenField('Day', 'date', u.day, 'mDay', ' max="' + todayKey() + '"') + whenField('Finished at', 'time', u.time, 'mTime') +
+      whenField('Minutes read', 'number', u.min, 'mMin', ' inputmode="numeric" min="1" max="1440" placeholder="0"') + (b ? whenField('Page you stopped on', 'number', u.page, 'mPage', ' inputmode="numeric" min="0" placeholder="' + (b.page || 0) + '"') : '') + '</div>' +
+      (b ? '<div style="display:flex;justify-content:space-between;align-items:center;margin:0 4px;font-size:13px;font-weight:600;color:#3A3A40"><label style="display:inline-flex;align-items:center;gap:10px;min-height:44px"><input type="checkbox" data-in="mFin"' + (u.fin ? ' checked' : '') + ' style="width:22px;height:22px;accent-color:#1F63B8">I finished this book</label><span id="mPages" style="color:#1F63B8;font-weight:700">' + manualPages(u) + '</span></div>' : '') +
+      '<button class="btn" id="mSave" style="background:#1F63B8" data-act="mSave"' + (n(u.min) > 0 ? '' : ' disabled') + '>' + manualLabel(u) + '</button>';
+  }
+};
+function pagesFrom(b, page) { var d = n(page) - (b.page || 0); return page !== '' && page != null && d > 0 ? d : 0; }
+function manualPage(u, b) { return u.fin && b.pages && u.page === '' ? b.pages : u.page; }
+function manualPages(u) { var b = book(u.book), p = b ? pagesFrom(b, manualPage(u, b)) : 0; return p ? p + ' page' + (p === 1 ? '' : 's') + ' read' : ''; }
+function manualLabel(u) { return n(u.min) > 0 ? 'Add ' + Math.round(n(u.min)) + ' min' : 'Enter minutes read'; }
+function manualHints() { var u = UI.sheet, p = document.getElementById('mPages'), b = document.getElementById('mSave'); if (p) p.textContent = manualPages(u); if (b) { b.textContent = manualLabel(u); b.disabled = !(n(u.min) > 0); } }
 /* v0.2-20: one timer, several books; time is split by how long each book is selected */
 function readElapsed(r) { if (!r || !r.started) return 0; var end = r.pausedAt || Date.now(); return (end - r.start - (r.pausedTotal || 0)) / 1000; }
 function readBookMs(r, id) { var t = (r.acc && r.acc[id]) || 0; if (r.cur === id && r.started && !r.pausedAt && r.curSince) t += Date.now() - r.curSince; return t; }
@@ -1026,10 +1203,10 @@ V['reading-week'] = function () {
   weekKeys().forEach(function (k) { var d = peek(k); if (d && k <= tk) d.reading.forEach(function (r, i) { rows.push({ k: k, r: r, i: i }); }); });
   rows.reverse();
   var total = sum(rows, function (x) { return n(x.r.min); });
-  var body = '<div class="grab"></div><div style="display:flex;justify-content:space-between;align-items:center"><div style="display:flex;flex-direction:column;gap:2px"><h1 style="margin:0;font-size:22px;font-weight:800;letter-spacing:-.02em">This week</h1><span class="small muted" style="font-size:13px;font-weight:600">' + Math.round(total) + ' min · ' + rows.length + ' session' + (rows.length === 1 ? '' : 's') + '</span></div><button class="round" data-act="closeSheet" aria-label="Close">' + ic('close', '#111113', 18, 2.6) + '</button></div>' +
+  var body = GRAB + '<div style="display:flex;justify-content:space-between;align-items:center"><div style="display:flex;flex-direction:column;gap:2px"><h1 style="margin:0;font-size:22px;font-weight:800;letter-spacing:-.02em">This week</h1><span class="small muted" style="font-size:13px;font-weight:600">' + Math.round(total) + ' min · ' + rows.length + ' session' + (rows.length === 1 ? '' : 's') + '</span></div></div>' +
     '<div class="card list">' + (rows.length ? rows.map(function (x) {
       var dt = parseKey(x.k), b = book(x.r.book), title = b ? b.title : 'Reading', t = x.r.t ? fmtTime(x.r.t) : '';
-      return swRow('readsess|' + x.k + '|' + x.i, 'Delete', '<div class="row" style="min-height:60px"><div style="width:40px;display:flex;flex-direction:column;align-items:center;flex-shrink:0"><span class="small muted" style="font-weight:700;font-size:11px">' + DOW[dt.getDay()].toUpperCase() + '</span><span style="font-size:18px;font-weight:800">' + dt.getDate() + '</span></div><div class="grow"><span class="t">' + esc(title) + '</span><span class="s">' + (t ? t : '') + (x.r.page ? (t ? ' · ' : '') + 'to page ' + x.r.page : '') + '</span></div><button class="rmin" data-act="editRead" data-k="' + x.k + '|' + x.i + '" aria-label="Change time, ' + Math.round(n(x.r.min)) + ' minutes">' + Math.round(n(x.r.min)) + ' min' + ic('pen', '#1F63B8', 13, 2.4) + '</button></div>');
+      return swRow('readsess|' + x.k + '|' + x.i, 'Delete', '<div class="row" style="min-height:60px"><div style="width:40px;display:flex;flex-direction:column;align-items:center;flex-shrink:0"><span class="small muted" style="font-weight:700;font-size:11px">' + DOW[dt.getDay()].toUpperCase() + '</span><span style="font-size:18px;font-weight:800">' + dt.getDate() + '</span></div><div class="grow"><span class="t">' + esc(title) + '</span><span class="s">' + (t ? t : '') + (x.r.page ? (t ? ' · ' : '') + (x.r.pages ? 'pages ' + (x.r.from || 0) + ' to ' : 'to page ') + x.r.page : '') + '</span></div><button class="rmin" data-act="editRead" data-k="' + x.k + '|' + x.i + '" aria-label="Change time, ' + Math.round(n(x.r.min)) + ' minutes">' + Math.round(n(x.r.min)) + ' min' + ic('pen', '#1F63B8', 13, 2.4) + '</button></div>');
     }).join('') : '<div class="empty">No reading sessions this week.</div>') + '</div>' +
     '<p class="note" style="margin:0 4px">Tap a session\'s time to change it, for example if you forgot to start the timer. Swipe a session left to delete it. Its minutes come off this week\'s totals. The page you\'re on stays the same.</p>';
   return V.reading() + '<div class="sheet-back" data-act="closeSheet"><section class="sheet" data-stop="1" aria-label="This week\'s reading sessions">' + body + '</section></div>';
@@ -1052,17 +1229,25 @@ V.library = function () {
       return '<a href="#book?id=' + b.id + '" class="row" style="min-height:72px">' + bookCover(b, 36, 52) + '<div class="grow"><span class="t">' + esc(b.title) + '</span><span class="s">' + meta + '</span></div>' + (f ? '<span class="small muted">' + MON[f.getMonth()] + ' ' + f.getDate() + '</span>' : '<span class="small" style="font-weight:700;color:#1F63B8;background:#DCE9FB;border-radius:8px;padding:4px 8px;white-space:nowrap">In progress</span>') + '</a>';
     }).join('') : '<div class="empty">' + (status === 'In progress' ? 'No books in progress.' : 'Books you finish show up here.') + '</div>') + '</section></div>';
 };
+function sessionBars(sess) { // v0.5-15: date under each bar, pages above it
+  var md = function (k) { var d = parseKey(k); return (d.getMonth() + 1) + '/' + d.getDate(); }, max = Math.max.apply(null, sess.map(function (s) { return s.m; }).concat([1]));
+  var a = md(sess[0].k), z = md(sess[sess.length - 1].k);
+  return '<section class="card" style="display:flex;flex-direction:column;gap:12px"><div style="display:flex;justify-content:space-between;align-items:baseline"><h2 style="margin:0;font-size:15px;font-weight:700">Reading sessions</h2><span class="small muted">' + (a === z ? a : a + ' to ' + z) + '</span></div>' +
+    '<div class="sbars" tabindex="0" role="group" aria-label="Reading sessions, oldest to newest. Scroll sideways for older ones.">' + sess.map(function (s) {
+      var has = s.p != null; return '<div role="img" aria-label="' + md(s.k) + ', ' + (has ? s.p + ' pages in ' : '') + Math.round(s.m) + ' minutes"><b>' + (has ? s.p + '<i> pg</i>' : '<i>–</i>') + '</b><span style="height:' + Math.max(4, Math.round(s.m / max * 84)) + 'px;background:' + (s.m >= S.goals.read ? '#2F7FE0' : '#AFCDF4') + '"></span><em>' + md(s.k) + '</em></div>';
+    }).join('') + '</div><div style="display:flex;gap:12px;font-size:11px;color:#5F5F66"><span><span class="dot" style="background:#2F7FE0"></span> ' + S.goals.read + ' min or more</span><span><span class="dot" style="background:#AFCDF4"></span> shorter</span><span style="margin-left:auto">Taller is longer</span></div></section>';
+}
 V.book = function (params) {
   var b = book(params.id); if (!b) return V.library();
   var sess = [];
-  Object.keys(S.days).sort().forEach(function (k) { S.days[k].reading.forEach(function (r) { if (r.book === b.id) sess.push({ k: k, m: n(r.min) }); }); });
+  Object.keys(S.days).sort().forEach(function (k) { S.days[k].reading.forEach(function (r) { if (r.book === b.id) sess.push({ k: k, m: n(r.min), p: r.pages }); }); });
   var total = sum(sess, function (s) { return s.m; }), daysN = Object.keys(sess.reduce(function (a, s) { a[s.k] = 1; return a; }, {})).length;
   var rating = b.rating || 0;
   var fd = b.finishedAt ? new Date(b.finishedAt) : null, st = fd ? 'Finished ' + MON[fd.getMonth()] + ' ' + fd.getDate() : 'In progress · page ' + (b.page || 0) + (b.pages ? ' of ' + b.pages : '');
   return '<div class="screen">' + hdr(b.title, params.from === 'reading' ? 'reading' : 'library') + // v0.3-15/16
     '<section class="card" style="display:flex;gap:16px;align-items:center">' + bookCover(b, 72, 104) + '<div style="display:flex;flex-direction:column;gap:4px;min-width:0"><span style="font-size:18px;font-weight:800">' + esc(b.title) + '</span><span class="small muted">' + esc(b.author || '') + '</span><span class="small" style="align-self:flex-start;font-weight:700;border-radius:8px;padding:4px 8px;color:' + (fd ? '#146B36' : '#1F63B8') + ';background:' + (fd ? '#DDF2E3' : '#DCE9FB') + '">' + st + '</span></div></section>' + // v0.3-17
     '<div class="grid4" style="gap:8px">' + [[b.pages || '—', 'pages'], [fmtDur(total), 'read'], [sess.length, 'sessions'], [daysN, 'days']].map(function (x) { return '<div class="tile" style="text-align:center;padding:12px 6px"><div style="font-size:17px;font-weight:800">' + x[0] + '</div><div class="small muted">' + x[1] + '</div></div>'; }).join('') + '</div>' +
-    (sess.length ? '<section class="card"><h2 style="margin:0 0 10px;font-size:15px;font-weight:700">Reading sessions</h2>' + bars(sess.slice(-20).map(function (s) { return { v: s.m, l: '', c: s.m >= S.goals.read ? '#2F7FE0' : '#AFCDF4' }; }), 100) + '</section>' : '') +
+    (sess.length ? sessionBars(sess) : '') +
     '<section class="card" style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:15px;font-weight:700">Your rating</span><div class="stars">' + [1, 2, 3, 4, 5].map(function (k) { return '<button data-act="rate" data-k="' + b.id + '|' + k + '" aria-label="' + k + ' stars"><svg width="28" height="28" viewBox="0 0 24 24" fill="' + (k <= rating ? '#2F7FE0' : 'none') + '" stroke="' + (k <= rating ? '#2F7FE0' : '#C9C9D0') + '" stroke-width="1.8" stroke-linejoin="round">' + ICON.star + '</svg></button>'; }).join('') + '</div></section>' +
     '<h2 class="sec-label">Notes</h2><section class="card"><textarea class="plain" style="min-height:120px;font-size:15px;line-height:1.5;resize:none" placeholder="What stuck with you?" data-in="bookNotes" data-k="' + b.id + '">' + esc(b.notes || '') + '</textarea></section></div>';
 };
@@ -1083,55 +1268,89 @@ V.meditation = function () {
 };
 var med = null; // running meditation
 V.meditate = function () {
-  if (!med) med = { start: Date.now(), len: S.settings.medLen * 60, pausedTotal: 0, pausedAt: null };
+  if (!med) { med = { start: Date.now(), len: S.settings.medLen * 60, pausedTotal: 0, pausedAt: null }; startSound(S.settings.medSound); }
   var el = medElapsed(), left = med.len - el;
   var sound = S.settings.medSound;
   var sounds = ['Off', 'Rain', 'Ocean', 'Forest', 'Noise'];
   return '<div class="med-screen"><div class="screen" style="gap:18px">' +
     '<header class="hdr"><span style="flex:1;font-size:15px;font-weight:700">' + Math.round(med.len / 60) + ' min session</span><button class="small" style="color:#9FD8D1;font-weight:700" data-act="medEnd">End early</button></header>' +
     '<div style="text-align:center;display:flex;flex-direction:column;gap:6px"><span class="timer" style="color:#E6F6F4" data-tick="med">' + fmtClock(left) + '</span><span class="small" style="color:#9FD8D1">left</span></div>' +
-    (S.settings.medGuide ? '<div style="height:220px;display:flex;align-items:center;justify-content:center"><div class="breath' + (med.pausedAt ? ' paused' : '') + '"></div></div><p class="note" style="text-align:center;color:#9FD8D1" data-tick="breath">Breathe in</p>' : '<div style="height:120px"></div>') +
-    '<section class="card" style="display:flex;flex-direction:column;gap:12px"><span class="small" style="font-weight:700;color:#9FD8D1">BACKGROUND SOUND</span><div style="display:flex;gap:6px">' + sounds.map(function (k) {
+    (S.settings.medGuide ? '<div class="breathing' + (med.pausedAt ? ' paused' : '') + '" style="--at:-' + (el % 10).toFixed(3) + 's"><div style="height:220px;display:flex;align-items:center;justify-content:center"><div class="breath"></div></div><div class="bwords"><span class="bin">Breathe in</span><span class="bout">Breathe out</span></div><p class="note" style="text-align:center;color:#9FD8D1">In as it grows, out as it shrinks.</p></div>' : /* v0.5-12: circle and words share one 10 second clock */  '<div style="height:120px"></div>') +
+    '<section class="card" style="display:flex;flex-direction:column;gap:12px"><div style="display:flex;justify-content:space-between"><span class="small" style="font-weight:700;color:#9FD8D1">BACKGROUND SOUND</span><span class="small" id="sndNow" style="font-weight:600;color:#9FD8D1">' + soundNote(sound) + '</span></div><div style="display:flex;gap:6px">' + sounds.map(function (k) {
       var on = k === sound; return '<button style="flex:1;height:64px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px;font-weight:700;background:' + (on ? '#E6F6F4' : 'rgba(255,255,255,.06)') + ';color:' + (on ? '#0B5E56' : '#E6F6F4') + '" data-act="medSound" data-k="' + k + '">' + ic(k.toLowerCase(), on ? '#0B5E56' : '#E6F6F4', 20) + (k === 'Noise' ? 'Brown' : k) + '</button>';
     }).join('') + '</div><label style="display:flex;align-items:center;gap:12px;font-size:13px;font-weight:600">Volume<input type="range" min="0" max="1" step="0.05" value="' + S.settings.medVol + '" data-in="medVol" style="flex:1;accent-color:#5CC6BA"></label></section></div>' +
     '<div class="bottom" style="background:linear-gradient(to top,#0E2B28 70%,rgba(14,43,40,0))"><button class="btn" style="background:#E6F6F4;color:#0B5E56" data-act="medPause">' + (med.pausedAt ? 'Resume' : 'Pause') + '</button></div></div>';
 };
 function medElapsed() { if (!med) return 0; var end = med.pausedAt || Date.now(); return (end - med.start - med.pausedTotal) / 1000; }
 
-/* sound engine (generated, no downloads) */
-var audio = { ctx: null, src: null, gain: null, extra: [] };
-function startSound(kind) {
-  stopSound();
-  if (kind === 'Off') return;
-  try {
-    var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-    if (!audio.ctx) audio.ctx = new AC();
-    var ctx = audio.ctx; if (ctx.state === 'suspended') ctx.resume();
-    var len = ctx.sampleRate * 4, buf = ctx.createBuffer(1, len, ctx.sampleRate), data = buf.getChannelData(0), last = 0, b = [0, 0, 0, 0, 0, 0, 0];
-    for (var i = 0; i < len; i++) {
-      var w = Math.random() * 2 - 1;
-      if (kind === 'Noise' || kind === 'Ocean') { last = (last + 0.02 * w) / 1.02; data[i] = last * 3.5; }
-      else { b[0] = 0.99886 * b[0] + w * 0.0555179; b[1] = 0.99332 * b[1] + w * 0.0750759; b[2] = 0.969 * b[2] + w * 0.153852; b[3] = 0.8665 * b[3] + w * 0.3104856; b[4] = 0.55 * b[4] + w * 0.5329522; b[5] = -0.7616 * b[5] - w * 0.016898; data[i] = (b[0] + b[1] + b[2] + b[3] + b[4] + b[5] + b[6] + w * 0.5362) * 0.11; b[6] = w * 0.115926; }
-    }
-    var src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
-    var filt = ctx.createBiquadFilter();
-    filt.type = kind === 'Rain' ? 'highpass' : kind === 'Forest' ? 'bandpass' : 'lowpass';
-    filt.frequency.value = kind === 'Rain' ? 900 : kind === 'Forest' ? 2400 : kind === 'Ocean' ? 600 : 1200;
-    var gain = ctx.createGain(); gain.gain.value = S.settings.medVol * (kind === 'Forest' ? 0.5 : 0.9);
-    src.connect(filt); filt.connect(gain);
-    if (kind === 'Ocean') {
-      var lfo = ctx.createOscillator(), lg = ctx.createGain(), swell = ctx.createGain();
-      lfo.frequency.value = 0.09; lg.gain.value = 0.5; swell.gain.value = 0.55;
-      lfo.connect(lg); lg.connect(swell.gain); gain.connect(swell); swell.connect(ctx.destination); lfo.start(); audio.extra.push(lfo);
-    } else gain.connect(ctx.destination);
-    src.start(); audio.src = src; audio.gain = gain;
-  } catch (e) { console.warn(e); }
+/* v0.5-11: sound engine. Rain, Ocean and Forest are recordings from the open sounds-for-focus package (MIT), streamed
+   from its public CDN and kept on the phone after the first play. Brown noise is made for this app and ships with it.
+   Each layer is cut, crossfaded into a seamless loop, levelled and softened here. */
+var SND_BASE = 'https://cdn.jsdelivr.net/npm/sounds-for-focus@0.1.0/audio/';
+var SOUNDS = { // layers: file, start s, length s (0 = all), crossfade s, level dB, crest dB
+  Rain: { note: 'Steady rain on leaves', gain: 0.92, layers: [['rain/light-rain', 5, 78, 3, -26, 13], ['rain/rain-on-leaves', 0, 0, 2, -31, 13]] },
+  Ocean: { note: 'Waves breaking on a beach', gain: 1.05, layers: [['nature/waves', 0, 0, 4, -24, 15]] },
+  Forest: { note: 'Birdsong, wind in the trees', gain: 1.1, layers: [['animals/birds', 34, 80, 3, -28, 17], ['nature/wind-in-trees', 0, 0, 3, -33, 13]] },
+  Noise: { note: 'Deep brown noise', gain: 0.8, layers: [['brown', 0.2, 39, 0, 0, 0]] }
+};
+var audio = { ctx: null, nodes: null, vol: null, want: null, buf: {}, state: '' };
+function soundNote(k) { return !SOUNDS[k] ? 'Silence' : audio.want === k && audio.state === 'load' ? 'Loading…' : SOUNDS[k].note; }
+function sndState(st) { audio.state = st; var el = document.getElementById('sndNow'); if (el) el.textContent = soundNote(S.settings.medSound); }
+function sndVol() { return Math.pow(S.settings.medVol, 1.6) * 1.6; }
+function audioCtx() { // must run inside a tap the first time, or the iPhone keeps it silent
+  var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+  if (!audio.ctx) {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    audio.ctx = new AC(); audio.vol = audio.ctx.createGain(); audio.vol.gain.value = sndVol(); audio.vol.connect(audio.ctx.destination);
+  }
+  if (audio.ctx.state !== 'running') audio.ctx.resume();
+  return audio.ctx;
 }
-function stopSound() { try { if (audio.src) audio.src.stop(); audio.extra.forEach(function (o) { o.stop(); }); } catch (e) {} audio.src = null; audio.extra = []; }
+function sndUrl(f) { return f === 'brown' ? 'sounds/brown.mp3' : SND_BASE + f + '.mp3'; }
+function sndFetch(f) { // saved on the phone after the first download, so it also plays offline
+  var url = sndUrl(f), get = function (c) { return fetch(url).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); if (c) c.put(url, r.clone()).catch(function () {}); return r; }); };
+  if (!window.caches) return get(null).then(function (r) { return r.arrayBuffer(); });
+  return caches.open('habits-sounds').catch(function () { return null; }).then(function (c) { return c ? c.match(url).then(function (r) { return r || get(c); }) : get(null); }).then(function (r) { return r.arrayBuffer(); });
+}
+function sndLoop(ctx, src, L) {
+  var sr = src.sampleRate, from = Math.round(L[1] * sr), len = Math.min(src.length - from, L[2] ? Math.round(L[2] * sr) : Infinity), xf = Math.round(L[3] * sr), N = len - xf;
+  var out = ctx.createBuffer(src.numberOfChannels, N, sr), pow = 0, c, i;
+  for (c = 0; c < out.numberOfChannels; c++) {
+    var a = src.getChannelData(c), o = out.getChannelData(c);
+    for (i = 0; i < N; i++) o[i] = a[from + i];
+    for (i = 0; i < xf; i++) { var t = i / xf * Math.PI / 2; o[i] = o[i] * Math.sin(t) + a[from + N + i] * Math.cos(t); } // the tail fades into the head
+    for (i = 0; i < N; i++) pow += o[i] * o[i];
+  }
+  if (!L[4]) return out;
+  var g = Math.pow(10, L[4] / 20) / Math.sqrt(pow / (N * out.numberOfChannels) || 1), top = Math.pow(10, (L[4] + L[5]) / 20);
+  var B = Math.round(sr * 0.01), nb = Math.ceil(N / B), pk = new Float32Array(nb), gn = new Float32Array(nb); // 10 ms look-ahead limiter, so pops don't jump out
+  for (c = 0; c < out.numberOfChannels; c++) { o = out.getChannelData(c); for (i = 0; i < N; i++) { var v = Math.abs(o[i]) * g, b = i / B | 0; if (v > pk[b]) pk[b] = v; } }
+  for (i = 0; i < nb; i++) gn[i] = Math.min(1, top / Math.max(pk[i], pk[(i + 1) % nb], pk[(i + nb - 1) % nb], 1e-9));
+  for (c = 0; c < out.numberOfChannels; c++) { o = out.getChannelData(c); for (i = 0; i < N; i++) { b = i / B | 0; var f = (i - b * B) / B; o[i] *= g * (gn[b] * (1 - f) + gn[(b + 1) % nb] * f); } }
+  return out;
+}
+function sndLoad(ctx, L) {
+  if (audio.buf[L[0]]) return Promise.resolve(audio.buf[L[0]]);
+  return sndFetch(L[0]).then(function (a) { return new Promise(function (ok, no) { ctx.decodeAudioData(a, ok, no); }); }).then(function (d) { return (audio.buf[L[0]] = sndLoop(ctx, d, L)); });
+}
+function startSound(kind) {
+  stopSound(); var P = SOUNDS[kind]; if (!P) return;
+  var ctx; try { ctx = audioCtx(); } catch (e) {} if (!ctx) return;
+  audio.want = kind; sndState('load');
+  Promise.all(P.layers.map(function (L) { return sndLoad(ctx, L); })).then(function (bufs) {
+    if (audio.want !== kind || audio.nodes) return;
+    var g = ctx.createGain(), now = ctx.currentTime; g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(P.gain, now + 1.5); g.connect(audio.vol);
+    audio.nodes = { g: g, src: bufs.map(function (b) { var s = ctx.createBufferSource(); s.buffer = b; s.loop = true; s.connect(g); s.start(); return s; }) };
+    sndState('play');
+  }).catch(function (e) { console.warn('sound', e); if (audio.want === kind) { audio.want = null; sndState(''); toast(kind === 'Noise' ? 'Brown noise didn\'t load. Tap it to try again.' : kind + ' didn\'t load. Check your connection, then tap it again.'); } });
+}
+function stopSound() {
+  audio.want = null; audio.state = ''; var x = audio.nodes; audio.nodes = null; if (!x) return;
+  try { var t = audio.ctx.currentTime; x.g.gain.cancelScheduledValues(t); x.g.gain.setValueAtTime(x.g.gain.value, t); x.g.gain.linearRampToValueAtTime(0, t + 0.8); x.src.forEach(function (s) { s.stop(t + 0.9); }); } catch (e) {}
+}
 function bell() {
   try {
-    var AC = window.AudioContext || window.webkitAudioContext; if (!audio.ctx) audio.ctx = new AC();
-    var ctx = audio.ctx;
+    var ctx = audioCtx(); if (!ctx) return;
     [528, 792, 1056].forEach(function (f, i) {
       var o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f; o.type = 'sine';
       g.gain.setValueAtTime(0.0001, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.25 / (i + 1), ctx.currentTime + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 4);
@@ -1190,8 +1409,8 @@ V['vice-add'] = function () { // v0.4-07: add a tracker
   var nm = a.pick === 'cigs' ? 'Cigarettes' : a.pick === 'weed' ? 'Weed' : (a.name || '').trim();
   var ok = a.pick && nm;
   var unit = a.pick === 'cigs' ? 'Cigarettes' : 'Times used';
-  return V.vice() + '<div class="sheet-back" data-act="closeSheet"><section class="sheet" data-stop="1" aria-label="Add a tracker"><div class="grab"></div>' +
-    '<div style="display:flex;justify-content:space-between;align-items:center"><h1 style="margin:0;font-size:22px;font-weight:800;letter-spacing:-.02em">Add a tracker</h1><button class="round" data-act="closeSheet" aria-label="Close">' + ic('close', '#111113', 18, 2.6) + '</button></div>' +
+  return V.vice() + '<div class="sheet-back" data-act="closeSheet"><section class="sheet" data-stop="1" aria-label="Add a tracker">' + GRAB + '' +
+    '<div style="display:flex;justify-content:space-between;align-items:center"><h1 style="margin:0;font-size:22px;font-weight:800;letter-spacing:-.02em">Add a tracker</h1></div>' +
     '<div class="grid3" role="radiogroup" aria-label="Tracker">' + opts.map(function (o) {
       var taken = o[0] !== 'custom' && have[o[0]], on = a.pick === o[0];
       return '<button role="radio" aria-checked="' + on + '"' + (taken ? ' disabled' : '') + ' class="qbtn" data-act="vicePick" data-k="' + o[0] + '" style="opacity:' + (taken ? .4 : 1) + ';box-shadow:' + (on ? 'inset 0 0 0 2px #111113' : 'inset 0 0 0 1px #E3E3E8') + '"><span class="ic" style="background:#FBE1E2;width:40px;height:40px;border-radius:14px">' + ic(VICE_KINDS[o[0]].icon, '#B3262C', 22, 2.2) + '</span>' + o[1] + '</button>';
@@ -1284,7 +1503,7 @@ V.upgrade = function () {
 function upReset() {
   if (!confirmTap('upreset', 'Tap again to erase saved data and start setup')) return;
   document.querySelectorAll('.toast').forEach(function (t) { t.remove(); });
-  S = defaults(); pendingUpgrade = null; UI = {}; save(); go('onboarding');
+  S = defaults(); pendingUpgrade = null; UI = {}; try { localStorage.removeItem(LASTKEY); } catch (e) {} save(); go('onboarding');
 }
 
 /* Onboarding */
@@ -1389,7 +1608,41 @@ function render() {
   document.body.style.background = r.name === 'meditate' ? '#0E2B28' : r.name === 'cardio' ? '#E9C3A8' : r.name === 'onboarding' ? obStepBg() : '';
   if (r.name === 'meditate') keepAwake(true);
   bindSwipes(); bindRowSwipes();
+  var sb = app.querySelector('.sbars'); if (sb) sb.scrollLeft = sb.scrollWidth;
+  if (r.name === 'meditation') ['Rain', 'Ocean', 'Forest', 'Noise'].forEach(function (k) { if (k === S.settings.medSound) SOUNDS[k].layers.forEach(function (L) { sndFetch(L[0]).catch(function () {}); }); }); // have the picked sound ready
+  keepPlace();
 }
+/* v0.5-01: reopen on the screen, scroll position and calendar the app was left on */
+var LASTKEY = 'habits.last', placeReady = false;
+var KEEP = ['exCal', 'exCalOff', 'exSel', 'viceCal', 'viceCalOff', 'viceTab', 'viceSel', 'range', 'trOff', 'libStatus', 'libYear', 'jtab', 'jback', 'logFrom'];
+function placeHash() {
+  var r = route, back = r.params.from === 'log' ? 'log' : null;
+  if (r.name === 'onboarding' || r.name === 'upgrade') return null;
+  if (r.name === 'meditate') return 'meditation'; // these need a running session to come back to
+  if (r.name === 'workout' && !(S.active && S.active.kind === r.arg)) return back || 'exercise';
+  if (r.name === 'cardio' && !S.activeCardio) return back || 'exercise';
+  if (r.name === 'reading-session' && !(S.activeRead && S.activeRead.started)) return back || 'reading';
+  if (r.name === 'journal-new' && !r.params.id) return back || 'journal';
+  if (r.name === 'food' || r.name === 'food-new') return back || 'food';
+  return location.hash.replace(/^#/, '');
+}
+function keepPlace() {
+  if (!placeReady) return; var h = placeHash(); if (h == null) return;
+  var ui = {}; KEEP.forEach(function (k) { if (UI[k] != null) ui[k] = UI[k]; });
+  try { localStorage.setItem(LASTKEY, JSON.stringify({ h: h, y: Math.round(window.scrollY), d: todayKey(), ui: ui, v: APP_VERSION })); } catch (e) {}
+}
+function restorePlace() {
+  placeReady = true;
+  var p = null; try { p = JSON.parse(localStorage.getItem(LASTKEY)); } catch (e) {}
+  if (!p || pendingUpgrade || !S.onboarded || p.v !== APP_VERSION) return 0;
+  var cur = location.hash.replace(/^#/, ''); if (cur && cur !== p.h) return 0; // a link to a page wins
+  if (p.d === todayKey()) Object.assign(UI, p.ui); // calendar positions are relative to the day
+  if (p.h && !cur) history.replaceState(null, '', location.pathname + location.search + '#' + p.h);
+  return p.y || 0;
+}
+var placeT = null;
+window.addEventListener('scroll', function () { clearTimeout(placeT); placeT = setTimeout(keepPlace, 200); }, { passive: true });
+window.addEventListener('pagehide', keepPlace);
 function rerender() { UI.keepScroll = true; render(); }
 window.addEventListener('hashchange', function () {
   var prev = route.name;
@@ -1411,7 +1664,8 @@ window.addEventListener('hashchange', function () {
   if (prev === 'trends' && route.name !== 'trends' && route.name !== 'log') UI.trOff = 0; // v0.3-10: the goal filter is kept now
   if (route.name === 'log' && route.params.from === 'trends') UI.logFrom = 'trends'; // v0.3-07
   if (route.name === 'today' || route.name === 'trends') UI.logFrom = null;
-  if (prev === 'exercise' && route.name !== 'preview') UI.exCalOff = 0;
+  if (prev === 'exercise' && route.name !== 'preview') { UI.exCalOff = 0; UI.exSel = null; }
+  if (UI.sheet) { UI.sheet = null; drawSheet(); }
   if ((prev === 'vice' || prev === 'vice-add') && route.name !== 'vice' && route.name !== 'vice-add') { UI.viceCalOff = 0; UI.viceSel = null; } // v0.4-06: back to today
   if (prev === 'vice-add') UI.viceAdd = null;
   if (prev === 'library' && route.name !== 'book') UI.libStatus = null;
@@ -1431,7 +1685,6 @@ setInterval(function () {
     if (k === 'read' && S.activeRead) el.textContent = fmtClock(readElapsed(S.activeRead));
     if (k === 'readLeft' && S.activeRead) { var left = Math.max(0, S.goals.read * 60 - readMin(todayKey()) * 60 - readElapsed(S.activeRead)); el.textContent = left > 0 ? Math.ceil(left / 60) + ' min to today\'s goal' : 'Today\'s goal reached'; }
     if (k === 'med' && med) { var l = med.len - medElapsed(); el.textContent = fmtClock(l); if (l <= 0 && !med.done) { med.done = true; bell(); finishMed(false); } }
-    if (k === 'breath' && med && !med.pausedAt) { var ph = (medElapsed() % 10) / 10; el.textContent = ph < 0.5 ? 'Breathe in' : 'Breathe out'; }
   });
 }, 500);
 
@@ -1446,9 +1699,15 @@ A.closeSheet = function () { // v0.2-03: slide the sheet down before leaving
   back.classList.add('closing');
   setTimeout(function () { UI.sheetClosed = true; go(dest); }, 220);
 };
-A.calRange = function (k) { var p = k.split('|'), key = p[0] === 'ex' ? 'exCal' : 'viceCal'; UI[key] = p[1]; UI[key + 'Off'] = 0; rerender(); };
-A.calPrev = function (w) { var key = (w === 'ex' ? 'exCal' : 'viceCal') + 'Off'; UI[key] = (UI[key] || 0) - 1; rerender(); };
-A.calNext = function (w) { var key = (w === 'ex' ? 'exCal' : 'viceCal') + 'Off'; if ((UI[key] || 0) < 0) { UI[key]++; rerender(); } };
+function slideAway(el, then) { // tap outside or on the handle: same slide as a page sheet
+  if (!el || el.classList.contains('closing')) return;
+  el.classList.remove('still'); el.classList.add('closing'); setTimeout(then, 210);
+}
+A.closeTop = function (k, el) { var b = el.closest('.sheet-back'); if (b) A[b.getAttribute('data-act')](null, b); };
+A.closeDyn = function () { var s0 = UI.sheet; slideAway(document.getElementById('dsheet'), function () { if (UI.sheet === s0) { UI.sheet = null; drawSheet(); } }); };
+A.calRange = function (k) { var p = k.split('|'), key = p[0] === 'ex' ? 'exCal' : 'viceCal'; UI[key] = p[1]; UI[key + 'Off'] = 0; if (p[0] === 'ex') UI.exSel = null; rerender(); };
+A.calPrev = function (w) { var key = (w === 'ex' ? 'exCal' : 'viceCal') + 'Off'; UI[key] = (UI[key] || 0) - 1; if (w === 'ex') UI.exSel = null; rerender(); };
+A.calNext = function (w) { var key = (w === 'ex' ? 'exCal' : 'viceCal') + 'Off'; if ((UI[key] || 0) < 0) { UI[key]++; if (w === 'ex') UI.exSel = null; rerender(); } };
 A.viceAdd = function (id) { var tk = todayKey(); setViceCount(tk, id, viceCount(tk, id) + 1); save(); rerender(); }; // v0.4-20
 A.viceSub = function (id) { var tk = todayKey(); setViceCount(tk, id, viceCount(tk, id) - 1); save(); rerender(); };
 function addWater(oz) { var d = day(); d.water = Math.max(0, Math.round((n(d.water) + oz) * 10) / 10); save(); } // v0.4-10/11
@@ -1471,7 +1730,7 @@ A.toggleUsual = function (id) {
 };
 A.uncart = function (cid) { UI.cart = cart().filter(function (x) { return x.cid !== cid; }); rerender(); };
 A.pickResult = function (i) { amountSheet(UI.results[+i]); };
-A.closeAmount = function () { UI.amount = null; renderSheet(); };
+A.closeAmount = function () { slideAway(document.getElementById('amount'), function () { UI.amount = null; renderSheet(); }); };
 A.amtUnit = function (k) { var a = UI.amount; a.unit = k; a.qty = k === 'serving' ? 1 : (a.r.serving ? Math.round(a.r.serving.g) : 100); renderSheet(); };
 A.amtAdd = function () {
   var a = UI.amount, v = amountCalc(), saveIt = document.getElementById('amtSave').checked;
@@ -1497,7 +1756,7 @@ A.addCart = function () {
   var count = c.length; UI.cart = []; UI.logTime = null; save(); toast('Added ' + count + ' item' + (count === 1 ? '' : 's')); go('nutrition');
 };
 A.scan = function () { openScanner(); };
-A.closeScanner = function () { closeScanner(); };
+A.closeScanner = function () { slideAway(document.getElementById('scanner'), closeScanner); };
 A.cfAdd = function () {
   var c = UI.custom; if (!c || !c.name.trim()) { toast('Give it a name first'); return; }
   var item = { name: c.name.trim(), serving: c.serving.trim(), kcal: n(c.kcal || cfKcal(c)), p: n(c.p), c: n(c.c), f: n(c.f), fi: n(c.fi) };
@@ -1511,6 +1770,31 @@ A.delWorkout = function (k) { // v0.2-13: confirm first
   var title = (w.kind === 'cardio' ? (w.type || 'Cardio') : liftShort(w.kind)) + ' · ' + DOW[parseKey(p[0]).getDay()];
   openModal({ title: 'Delete ' + title + '?', body: '<p>This removes the workout and its sets from your history and your weekly totals. It can\'t be undone.</p>', cancel: 'Keep it', ok: 'Delete', danger: true,
     onOk: function () { d.workouts = d.workouts.filter(function (x) { return x.id !== p[1]; }); save(); rerender(); toast('Workout deleted'); } });
+};
+A.exDay = function (k) { UI.exSel = UI.exSel === k ? null : k; rerender(); }; // v0.5-06
+A.exThis = function () { UI.exSel = null; UI.exCalOff = 0; rerender(); };
+A.exOpen = function (k) {
+  var p = k.split('|'), d = peek(p[0]), w = d && d.workouts.filter(function (x) { return x.id === p[1]; })[0]; if (!w) return;
+  var mi = w.dist ? (S.settings.units.dist === 'km' ? w.dist * 1.609 : w.dist) : '';
+  openSheet('workout', { from: p[0], id: w.id, w: JSON.parse(JSON.stringify(w)), day: p[0], time: hhmm(w.t), min: String(Math.round(n(w.min))), dist: mi === '' ? '' : String(Math.round(mi * 100) / 100) });
+};
+A.edType = function (t) { UI.sheet.w.type = t; drawSheet(); };
+A.edDone = function (k) { var p = k.split('|'), q = UI.sheet.w.ex[+p[0]].sets[+p[1]]; q.done = !q.done; drawSheet(); };
+A.edSave = function () {
+  var u = UI.sheet, w = u.w, d = peek(u.from), i = d ? d.workouts.findIndex(function (x) { return x.id === u.id; }) : -1, m = n(u.min);
+  if (i < 0) { A.closeDyn(); return; }
+  if (!u.day || !u.time) { toast('Pick a day and time'); return; }
+  if (u.min === '' || m < 0 || m > 1440) { toast('Enter 0 to 1440 minutes'); return; }
+  var t = stampOf(u.day, u.time); if (t > Date.now() + 60000) { toast('That time hasn\'t happened yet'); return; }
+  w.t = t; w.min = Math.round(m);
+  if (w.kind === 'cardio') { var mi = n(u.dist); w.dist = mi ? (S.settings.units.dist === 'km' ? mi / 1.609 : mi) : null; }
+  d.workouts.splice(i, 1); day(u.day).workouts.push(w); day(u.day).workouts.sort(function (a, b) { return a.t - b.t; });
+  if (w.kind !== 'cardio' && S.lastLift[w.kind] && lastOfKind(w.kind) === w) w.ex.forEach(function (e) { // the newest workout feeds the next one
+    var l = S.lastLift[w.kind].filter(function (x) { return x.name === e.name; })[0];
+    if (l) e.sets.forEach(function (q, j) { if (l.sets[j]) { l.sets[j].w = q.w; l.sets[j].r = q.r; } });
+  });
+  if (u.day !== u.from && UI.exSel) UI.exSel = u.day;
+  save(); A.closeDyn(); rerender(); toast('Workout updated');
 };
 A.toggleRaise = function (ei) { var e = S.active.ex[+ei]; e.raise = !e.raise; save(); rerender(); if (e.raise) toast('Next time you\'ll get a heavier suggestion'); };
 A.startRename = function () { UI.renaming = true; UI.renameDraft = null; rerender(); var i = document.querySelector('[data-in="renameIn"]'); if (i) { i.focus(); i.select(); } };
@@ -1531,18 +1815,22 @@ A.addSet = function (ei) {
   var e = S.active.ex[+ei], last = e.sets[e.sets.length - 1];
   e.sets.push({ w: last ? last.w : '', r: last ? last.r : '', done: false }); save(); rerender();
 };
-A.delExercise = function (ei) { S.active.ex.splice(+ei, 1); save(); rerender(); };
+A.delExercise = function (ei) { // v0.5-05
+  var e = S.active.ex[+ei]; if (!e) return;
+  openModal({ title: 'Delete exercise?', body: '<p>' + esc(e.name) + ' and its ' + e.sets.length + ' set' + (e.sets.length === 1 ? '' : 's') + ' come off this workout.</p>', cancel: 'Keep it', ok: 'Delete', danger: true,
+    onOk: function () { var i = S.active ? S.active.ex.indexOf(e) : -1; if (i >= 0) { S.active.ex.splice(i, 1); save(); rerender(); toast('Exercise deleted'); } } });
+};
 A.discardWorkout = function () { if (!confirmTap('discard', 'Tap again to discard this workout')) return; S.active = null; save(); go(fromLog() ? 'log' : 'exercise'); };
 A.finishWorkout = function () {
   var a = S.active, done = sum(a.ex, function (e) { return e.sets.filter(function (s) { return s.done; }).length; });
   if (!done && !confirmTap('finish', 'No sets checked off. Tap again to save anyway.')) return;
   var mins = Math.round((Date.now() - a.start) / 60000);
-  var ex = a.ex.map(function (e) { return { name: e.name, sets: e.sets.filter(function (s) { return s.done; }) }; }).filter(function (e) { return e.sets.length; });
+  var ex = a.ex.map(function (e) { return { name: e.name, sets: e.sets.map(function (s) { return { w: s.w, r: s.r, done: !!s.done }; }) }; }).filter(function (e) { return e.sets.length; }); // v0.5-04: unchecked sets are kept so they can be fixed later
   var d = day(); d.workouts = d.workouts.filter(function (w) { return !(w.kind === a.kind && w.quick); });
   var planned = sum(a.ex, function (e) { return e.sets.length; }); // v0.4-03: sets done out of sets available
   d.workouts.push({ id: a.id || uid(), kind: a.kind, min: mins, t: Date.now(), ex: ex, planned: planned });
   S.lastLift[a.kind] = a.ex.map(function (e) { return { name: e.name, raise: !!e.raise, sets: e.sets.map(function (s) { return { w: s.w, r: s.r }; }) }; });
-  S.active = null; save(); toast(liftName(a.kind) + ' saved · ' + done + ' sets'); go(fromLog() ? 'log' : 'exercise');
+  S.active = null; save(); toast(liftName(a.kind) + ' saved · ' + done + ' set' + (done === 1 ? '' : 's')); go(fromLog() ? 'log' : 'exercise');
 };
 var pending = {};
 function openModal(m) { UI.modal = m; drawModal(); }
@@ -1596,20 +1884,101 @@ A.dictate = function () {
 };
 function persistJournal() {
   var e = UI.editing; if (!e) return;
+  syncItems(e);
   var ix = S.journal.findIndex(function (x) { return x.id === e.id; });
-  if (e.text.trim() || ix >= 0) {
-    if (ix < 0) { S.journal.push(e); e.saved = true; }
-    var q = S.journal.findIndex(function (x) { return x.quick && x.date === e.date; }); if (q >= 0 && e.text.trim()) S.journal.splice(q, 1);
-    save();
-  }
+  if (ix >= 0) S.journal[ix] = e;
+  else if (noteHas(e)) {
+    S.journal.push(e);
+    if (route.name === 'journal-new' && !route.params.id) { // from now on this address belongs to the saved note
+      history.replaceState(null, '', '#journal-new?id=' + e.id + (fromLog() ? '&from=log' : '')); route = parseHash(); lastRendered = location.hash;
+    }
+  } else return;
+  var q = S.journal.findIndex(function (x) { return x.quick && x.date === e.date; }); if (q >= 0 && noteHas(e) && folderOf(e).goal) S.journal.splice(q, 1);
+  save();
 }
-A.delJournal = function (id) { if (!confirmTap('dj', 'Tap again to delete this entry')) return; S.journal = S.journal.filter(function (x) { return x.id !== id; }); save(); go('journal'); };
+function noteDel(id, done) {
+  var e = noteBy(id); if (!e) return;
+  openModal({ title: 'Delete ' + noteTitle(e).slice(0, 40) + '?', body: folderOf(e).goal ? 'This removes the note and its day from your weekly count. It can\'t be undone.' : 'This removes the note from ' + esc(folderOf(e).name) + '. It can\'t be undone.', cancel: 'Keep it', ok: 'Delete', danger: true, onCancel: done,
+    onOk: function () { S.journal = S.journal.filter(function (x) { return x.id !== id; }); save(); toast('Note deleted'); if (route.name === 'journal-note' || route.name === 'journal-past') go(UI.jback || 'journal'); else rerender(); } });
+}
+A.delJournal = function (id) { noteDel(id); };
+A.jPin = function (id) { var e = noteBy(id); if (!e) return; e.pin = !e.pin; save(); rerender(); toast(e.pin ? 'Pinned to the top of Journal' : 'Unpinned'); };
+A.jTab = function (t) { UI.jtab = t; rerender(); };
+A.jShut = function (k) { UI.jshut[k] = !UI.jshut[k]; rerender(); };
+A.jClear = function () { UI.jq = ''; rerender(); };
+A.jDictate = function () { go('journal-new'); setTimeout(function () { if (document.getElementById('micBtn')) A.dictate(); }, 60); };
+A.jKind = function (k) { var e = UI.editing; if ((e.kind || 'text') === k) return; e.kind = k; if (noteHas(e)) persistJournal(); rerender(); };
+A.jMoveOpen = function (id) { var e = noteBy(id) || UI.editing; if (e) openSheet('move', { note: e, fresh: !noteBy(id) }); };
+A.jMove = function (id) { var e = noteBy(id); if (e) openSheet('move', { note: e }); };
+A.mvPick = function (k) {
+  var i = k.indexOf('|'), f = folder(k.slice(0, i)), e = UI.sheet.note, fresh = UI.sheet.fresh, had = noteBy(e.id); if (!f) return;
+  e = had || e; e.folder = f.id; e.chap = k.slice(i + 1);
+  if (fresh && !noteHas(e)) { e.kind = f.list ? 'list' : 'text'; if (f.id === 'daily' && !e.prompt) e.prompt = PROMPTS[0]; }
+  if (had) save();
+  A.closeDyn(); rerender(); if (!fresh) toast('Moved to ' + f.name + (e.chap ? ' · ' + e.chap : ''));
+};
+A.jNewFolder = function () { openSheet('folder', { id: null, name: '', color: 4, icon: 'suitcase', list: false, goal: false, chapters: [] }); };
+A.jEditFolder = function (id) { var f = folder(id); openSheet('folder', { id: id, name: f.name, color: f.color, icon: f.icon, list: !!f.list, goal: !!f.goal, chapters: f.chapters.map(function (c) { return { was: c, name: c }; }) }); };
+A.fColor = function (i) { UI.sheet.color = +i; drawSheet(); };
+A.fIcon = function (k) { UI.sheet.icon = k; drawSheet(); };
+A.fList = function () { UI.sheet.list = !UI.sheet.list; drawSheet(); };
+A.fGoal = function () { UI.sheet.goal = !UI.sheet.goal; drawSheet(); };
+A.fChapUp = function (i) { var c = UI.sheet.chapters; i = +i; if (i > 0) c.splice(i - 1, 0, c.splice(i, 1)[0]); drawSheet(); };
+A.fChapDel = function (i) { UI.sheet.chapters.splice(+i, 1); drawSheet(); };
+A.fSave = function () {
+  var u = UI.sheet, nm = u.name.trim(); if (!nm) { toast('Give the folder a name'); return; }
+  if (S.folders.some(function (f) { return f.id !== u.id && f.name.toLowerCase() === nm.toLowerCase(); })) { toast('You already have a folder called ' + nm); return; }
+  var f = u.id ? folder(u.id) : { id: 'f' + uid(), chapters: [] }, seen = {}, chs = [];
+  f.name = nm; f.color = u.color; f.icon = u.icon; f.list = u.list; f.goal = u.goal;
+  if (u.id) {
+    u.chapters.forEach(function (c) { var x = c.name.trim() || c.was; c.name = x; if (!seen[x]) { seen[x] = 1; chs.push(x); } });
+    S.journal.forEach(function (e) { if (folderOf(e) !== f || !e.chap) return; var c = u.chapters.filter(function (y) { return y.was === e.chap; })[0]; e.chap = c ? c.name : ''; }); // notes follow a renamed chapter; a removed one leaves them in the folder
+    f.chapters = chs;
+  } else S.folders.push(f);
+  save(); A.closeDyn(); rerender(); toast(u.id ? 'Folder updated' : nm + ' created');
+};
+A.fDelete = function () {
+  var f = folder(UI.sheet.id), c = S.journal.filter(function (e) { return folderOf(e) === f && noteHas(e); }).length, to = folder('notes') && f.id !== 'notes' ? folder('notes') : folder('daily');
+  var gone = function () { S.folders = S.folders.filter(function (x) { return x !== f; }); save(); toast(f.name + ' deleted'); go('journal'); };
+  openModal({ title: 'Delete ' + f.name + '?', body: c ? '<p>It has ' + c + ' note' + (c === 1 ? '' : 's') + '. Keep them by moving them to ' + esc(to.name) + ', or delete them with the folder. Deleting can\'t be undone.</p>' : '<p>The folder is empty.</p>', cancel: 'Keep it', ok: c ? 'Move notes' : 'Delete', danger: !c, alt: c ? 'Delete folder and notes' : '', altDanger: true,
+    onOk: function () { S.journal.forEach(function (e) { if (folderOf(e) === f) { e.folder = to.id; e.chap = ''; } }); gone(); },
+    onAlt: function () { S.journal = S.journal.filter(function (e) { return folderOf(e) !== f; }); gone(); } });
+};
+A.jAddChapter = function (id) {
+  var f = folder(id); UI.newChap = '';
+  openModal({ title: 'New chapter', body: '<label class="field"><span class="small muted" style="font-weight:600">Name</span><input data-in="newChap" maxlength="24" placeholder="e.g. Desserts" style="font-size:18px;font-weight:700"></label>', ok: 'Add',
+    check: function () { var v = (UI.newChap || '').trim(); if (!v) { toast('Give it a name'); return false; } if (v === 'All' || f.chapters.indexOf(v) >= 0) { toast('That name is taken'); return false; } return true; },
+    onOk: function () { f.chapters.push(UI.newChap.trim()); UI.jtab = UI.newChap.trim(); save(); rerender(); } });
+};
+function saveItems(e) { e.text = e.items.map(function (x) { return x.t; }).join('\n'); save(); }
+A.ckFlip = function (k) { var p = k.split('|'), e = noteBy(p[0]), x = e && e.items[+p[1]]; if (!x) return; x.done = !x.done; save(); rerender(); };
+A.ckReset = function (id) { var e = noteBy(id); e.items.forEach(function (x) { x.done = false; }); save(); rerender(); };
 A.toggleAddBook = function () { UI.addingBook = !UI.addingBook; rerender(); };
 A.pickBook = function (id) { var r = S.activeRead; if (!r || r.cur === id) return; readSwitch(r, id); save(); rerender(); };
 A.readStart = function () {
   var r = S.activeRead; if (!r || !r.cur) { toast('Pick a book first'); return; }
   r.started = true; r.start = Date.now(); r.curSince = Date.now(); r.touched = [r.cur]; save(); rerender();
 };
+A.readManual = function () { openSheet('manual', { book: (S.currentBooks.map(book).filter(Boolean)[0] || {}).id || null, day: todayKey(), time: hhmm(Date.now()), min: '', page: '', fin: false }); };
+A.mBook = function (id) { var u = UI.sheet; u.book = id; u.page = ''; u.fin = false; drawSheet(); };
+A.mSave = function () {
+  var u = UI.sheet, b = book(u.book), m = Math.round(n(u.min)), pg = b ? manualPage(u, b) : '';
+  if (m < 1 || m > 1440) { toast('Enter 1 to 1440 minutes'); return; }
+  if (!u.day || !u.time) { toast('Pick a day and time'); return; }
+  var t = stampOf(u.day, u.time); if (t > Date.now() + 60000) { toast('That time hasn\'t happened yet'); return; }
+  if (b && b.pages && n(pg) > b.pages) { toast(b.title + ' has ' + b.pages + ' pages'); return; }
+  var r = { min: m, t: t, book: b ? b.id : null, manual: true };
+  if (b) readPages(r, b, pg);
+  day(u.day).reading.push(r); day(u.day).reading.sort(function (x, y) { return x.t - y.t; });
+  if (b && u.fin) finishBook(b, t);
+  save(); A.closeDyn(); rerender(); toast(m + ' min of reading added' + (b && u.fin ? ' · book finished' : ''));
+};
+function readPages(r, b, page) { // v0.5-15: each session keeps the pages it covered; the book only moves forward
+  if (page === '' || page == null) return;
+  var p = Math.min(n(page), b.pages || Infinity), got = pagesFrom(b, p); r.page = p; r.pages = got;
+  if (got) { r.from = b.page || 0; b.page = p; }
+}
+function finishBook(b, t) { b.finishedAt = t; if (b.pages) b.page = b.pages; S.currentBooks = S.currentBooks.filter(function (x) { return x !== b.id; }); }
 A.readPause = function () {
   var r = S.activeRead, now = Date.now();
   if (r.pausedAt) { r.pausedTotal += now - r.pausedAt; r.pausedAt = null; r.curSince = now; }
@@ -1626,11 +1995,13 @@ A.readSave = function () {
     var ms = id ? (r.acc[id] || 0) : secs * 1000;
     if (ids.length === 1) ms = secs * 1000;
     var mins = Math.round(ms / 6000) / 10;
-    day(tk).reading.push({ min: mins, t: Date.now(), book: id });
+    var one = { min: mins, t: Date.now(), book: id };
     if (b) {
-      if (r.pages[id]) b.page = Math.min(n(r.pages[id]), b.pages || Infinity);
-      if (r.fin[id]) { b.finishedAt = Date.now(); if (b.pages) b.page = b.pages; finished.push(b); S.currentBooks = S.currentBooks.filter(function (x) { return x !== id; }); }
+      var typed = r.pages[id] || (r.fin[id] && b.pages ? b.pages : '');
+      readPages(one, b, typed); if (typed && one.page < (b.page || 0)) b.page = one.page; // typing a lower page here is a correction
+      if (r.fin[id]) { finishBook(b, Date.now()); finished.push(b); }
     }
+    day(tk).reading.push(one);
   });
   S.activeRead = null; save();
   toast((secs < 60 ? 'Under a minute of' : Math.round(secs / 60) + ' min') + ' reading saved' + (finished.length ? ' · ' + finished.length + ' book' + (finished.length > 1 ? 's' : '') + ' finished' : ''));
@@ -1765,7 +2136,7 @@ function download(name, text, type) {
   if (file && navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file], title: name }).catch(function () {}); return; }
   var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
 }
-A.wipe = function () { if (!confirmTap('wipe', 'Tap again to erase everything on this phone')) return; S = defaults(); save(); UI = {}; go('onboarding'); };
+A.wipe = function () { if (!confirmTap('wipe', 'Tap again to erase everything on this phone')) return; S = defaults(); save(); UI = {}; try { localStorage.removeItem(LASTKEY); } catch (e) {} go('onboarding'); };
 A.sample = function () {
   if (!confirmTap('sample', 'Tap again to add a sample week (mixed into your data)')) return;
   for (var i = 6; i >= 1; i--) {
@@ -1783,11 +2154,32 @@ A.sample = function () {
     if (i === 4) d.drinks = 2;
     if (i % 2 === 0) S.journal.push({ id: uid(), date: k, t: Date.now(), text: 'Sample journal entry for trying out the app.', prompt: PROMPTS[0] });
   }
+  S.journal.push({ id: uid(), date: todayKey(), t: Date.now(), folder: 'recipes', chap: 'Dinners', title: 'Sample chili', text: 'Lean beef, beans, tomatoes, peppers.\nSimmer 40 minutes.' });
+  S.journal.push({ id: uid(), date: todayKey(), t: Date.now(), folder: 'lists', kind: 'list', pin: true, title: 'Sample groceries', text: 'Chicken thighs, 3 lb\nEggs, 18\nRice', items: [{ t: 'Chicken thighs, 3 lb', done: false }, { t: 'Eggs, 18', done: false }, { t: 'Rice', done: true }] });
   save(); toast('Sample week added'); go('');
 };
 
 /* ---------- inputs ---------- */
 var IN = {};
+IN.mDay = function (el) { UI.sheet.day = el.value; };
+IN.mTime = function (el) { UI.sheet.time = el.value; };
+IN.mMin = function (el) { UI.sheet.min = el.value; manualHints(); };
+IN.mPage = function (el) { UI.sheet.page = el.value; manualHints(); };
+IN.mFin = function (el) { UI.sheet.fin = el.checked; manualHints(); };
+IN.jq = function (el) { // search without a redraw, so typing isn't interrupted
+  UI.jq = el.value; var on = !!el.value.trim(), r = document.getElementById('jres');
+  document.getElementById('jhome').hidden = on; document.getElementById('jx').hidden = !on; r.hidden = !on; r.innerHTML = on ? jResults() : ''; if (on) bindRowSwipes();
+};
+IN.jTitle = function (el) { UI.editing.title = el.value; persistJournal(); };
+IN.fName = function (el) { UI.sheet.name = el.value; };
+IN.fChap = function (el) { UI.sheet.chapters[+el.getAttribute('data-k')].name = el.value; };
+IN.newChap = function (el) { UI.newChap = el.value; };
+IN.edDay = function (el) { UI.sheet.day = el.value; };
+IN.edTime = function (el) { UI.sheet.time = el.value; };
+IN.edMin = function (el) { UI.sheet.min = el.value; };
+IN.edDist = function (el) { UI.sheet.dist = el.value; };
+IN.edR = function (el) { var p = el.getAttribute('data-k').split('|'); UI.sheet.w.ex[+p[0]].sets[+p[1]].r = el.value; };
+IN.edW = function (el) { var p = el.getAttribute('data-k').split('|'); UI.sheet.w.ex[+p[0]].sets[+p[1]].w = el.value; };
 IN.logTime = function (el) { UI.logTime = el.value || null; };
 IN.q = function (el) { UI.q = el.value; if (!el.value) { UI.results = null; rerenderKeepFocus(el); } };
 IN.amtQty = function (el) { UI.amount.qty = n(el.value); document.getElementById('amtVals').innerHTML = amtVals(amountCalc()); };
@@ -1817,12 +2209,12 @@ IN.exRenIn = function (el) { UI.exRenDraft = el.value; };
 IN.cardioDist = function (el) { S.activeCardio.dist = el.value; save(); };
 IN.journal = function (el) {
   var e = UI.editing; e.text = el.value; persistJournal();
-  var w = document.getElementById('wc'); if (w) w.textContent = e.text.trim() ? e.text.trim().split(/\s+/).length : 0;
+  var w = document.getElementById('wc'); if (w) w.textContent = noteCount(e);
 };
 IN.readPage = function (el) { if (S.activeRead) { S.activeRead.pages[el.getAttribute('data-k')] = el.value; save(); } };
 IN.readFin = function (el) { if (S.activeRead) { S.activeRead.fin[el.getAttribute('data-k')] = el.checked; save(); } };
 IN.bookNotes = function (el) { var b = book(el.getAttribute('data-k')); b.notes = el.value; save(); };
-IN.medVol = function (el) { S.settings.medVol = n(el.value); save(); if (audio.gain) audio.gain.gain.value = S.settings.medVol * 0.9; };
+IN.medVol = function (el) { S.settings.medVol = n(el.value); save(); if (audio.vol) audio.vol.gain.setTargetAtTime(sndVol(), audio.ctx.currentTime, 0.05); };
 IN.usdaKey = function (el) { S.settings.usdaKey = el.value.trim(); save(); };
 IN.goal = function (el) { var d = goalsDraft(); d.g[el.getAttribute('data-k')] = el.value; goalsHints(); goalsMark(); };
 IN.goalVice = function (el) { var p = el.getAttribute('data-k').split('|'); goalsDraft().vices[+p[0]][p[1]] = el.value; goalsMark(); };
@@ -1885,6 +2277,11 @@ F.exRename = function () { // v0.3-31: the new name carries into future sessions
   if (e && v && v !== e.name) { var last = S.lastLift[S.active.kind]; if (last) last.forEach(function (x) { if (x.name === e.name) x.name = v; }); e.name = v; }
   save(); rerender();
 };
+F.ckAdd = function (form) {
+  var e = noteBy(form.getAttribute('data-k')), v = form.item.value.trim(); if (!e || !v) return;
+  if (!e.items) e.items = []; e.items.push({ t: v, done: false }); saveItems(e); rerender();
+  var i = document.querySelector('.ckadd input'); if (i) i.focus();
+};
 F.newBook = function (form) {
   var b = { id: uid(), title: form.title.value.trim(), author: form.author.value.trim(), pages: n(form.pages.value) || null, page: 0, startedAt: Date.now() };
   if (!b.title) return; S.books.push(b); S.currentBooks.push(b.id); UI.addingBook = false; save(); rerender();
@@ -1912,10 +2309,7 @@ function bindSwipes() {
 /* v0.3-04/14/21: swipe-left rows */
 var SWDEL = {
   usual: function (id) { var u = S.usuals.filter(function (x) { return x.id === id; })[0]; S.usuals = S.usuals.filter(function (x) { return x.id !== id; }); UI.cart = cart().filter(function (x) { return x.src !== id; }); save(); rerender(); if (u) toast('Removed ' + u.name + ' from Your usuals'); return true; },
-  journal: function (id, done) {
-    var e = S.journal.filter(function (x) { return x.id === id; })[0]; if (!e) return true; var dt = parseKey(e.date);
-    openModal({ title: 'Delete this entry?', body: 'Your ' + DOWL[dt.getDay()] + ', ' + MON[dt.getMonth()] + ' ' + dt.getDate() + ' entry will be erased. It can\'t be undone.', cancel: 'Keep it', ok: 'Delete', danger: true, onOk: function () { S.journal = S.journal.filter(function (x) { return x.id !== id; }); save(); rerender(); toast('Entry deleted'); }, onCancel: done });
-  },
+  note: function (id, done) { noteDel(id, done); },
   readsess: function (k, done) {
     var p = k.split('|'), d = peek(p[0]), r = d && d.reading[+p[1]]; if (!r) return true; var b = book(r.book), dt = parseKey(p[0]);
     openModal({ title: 'Delete this session?', body: Math.round(n(r.min)) + ' min of ' + esc(b ? b.title : 'reading') + ' on ' + DOWL[dt.getDay()] + ' comes off this week. Your page stays the same. It can\'t be undone.', cancel: 'Keep it', ok: 'Delete', danger: true, onOk: function () { d.reading.splice(+p[1], 1); save(); rerender(); toast('Session deleted'); }, onCancel: done });
@@ -1923,6 +2317,7 @@ var SWDEL = {
 };
 function bindRowSwipes() {
   document.querySelectorAll('[data-swdel]').forEach(function (row) {
+    if (row.swBound) return; row.swBound = true; var open = row.hasAttribute('data-swopen'), base = 0;
     var inner = row.querySelector('.swin'), x0 = null, y0 = 0, dx = 0, mode = null;
     var reset = function () { inner.style.transition = 'transform .2s'; inner.style.transform = ''; row.classList.remove('armed'); setTimeout(function () { row.classList.remove('sw'); }, 200); };
     row.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; mode = null; inner.style.transition = 'none'; }, { passive: true });
@@ -1930,17 +2325,18 @@ function bindRowSwipes() {
       if (x0 == null) return; var x = e.touches[0].clientX - x0, y = e.touches[0].clientY - y0;
       if (!mode) { if (Math.abs(x) < 8 && Math.abs(y) < 8) return; mode = Math.abs(x) > Math.abs(y) ? 'x' : 'y'; }
       if (mode !== 'x') return; e.preventDefault(); row.classList.add('sw');
-      dx = Math.min(0, x); inner.style.transform = 'translateX(' + Math.max(dx, -row.offsetWidth) + 'px)'; row.classList.toggle('armed', dx < -90);
+      dx = Math.min(0, base + x); inner.style.transform = 'translateX(' + Math.max(dx, -row.offsetWidth) + 'px)'; if (!open) row.classList.toggle('armed', dx < -90);
     }, { passive: false });
     row.addEventListener('touchend', function () {
       if (x0 == null) return; x0 = null; if (mode !== 'x') return;
+      if (open) { base = dx < (base ? -120 : -50) ? -160 : 0; if (base) { inner.style.transition = 'transform .18s'; inner.style.transform = 'translateX(-160px)'; } else reset(); return; } // v0.5-18: Move and Delete stay open
       if (dx < -90) {
         var p = row.getAttribute('data-swdel'), i = p.indexOf('|'), kind = p.slice(0, i), key = p.slice(i + 1);
         inner.style.transition = 'transform .18s'; inner.style.transform = 'translateX(-100%)';
         setTimeout(function () { var r = SWDEL[kind](key, reset); if (r) reset(); }, 160);
       } else reset();
     });
-    row.addEventListener('click', function (e) { if (mode === 'x') { e.preventDefault(); e.stopPropagation(); mode = null; } }, true);
+    row.addEventListener('click', function (e) { if (base && inner.contains(e.target)) { e.preventDefault(); e.stopPropagation(); base = 0; mode = null; reset(); return; } if (mode === 'x' && inner.contains(e.target)) { e.preventDefault(); e.stopPropagation(); mode = null; } }, true);
   });
 }
 
@@ -1958,11 +2354,12 @@ function bindRowSwipes() {
   document.addEventListener('contextmenu', function (e) { if (e.target.closest && e.target.closest('[data-hold]')) e.preventDefault(); });
 })();
 /* ---------- event delegation ---------- */
+document.addEventListener('click', function (e) { if (UI.held && e.target.closest && e.target.closest('a[data-hold]')) { UI.held = false; e.preventDefault(); e.stopPropagation(); } }, true); // a long press pins, it doesn't open
 document.addEventListener('click', function (e) {
   var el = e.target.closest('[data-act]');
   if (!el) return;
   var act = el.getAttribute('data-act');
-  if ((act === 'closeSheet' || act === 'closeAmount' || act === 'closeScanner') && e.target.closest('[data-stop]') && el.hasAttribute('class') && el.classList.contains('sheet-back')) return;
+  if (/^close(Sheet|Amount|Scanner|Dyn)$/.test(act) && e.target.closest('[data-stop]') && el.hasAttribute('class') && el.classList.contains('sheet-back')) return;
   if (A[act]) { e.preventDefault(); A[act](el.getAttribute('data-k'), el); }
 });
 /* v0.3-08/27/34: live, finger-following swipe on the Trends, Exercise and Vice calendars */
@@ -2025,8 +2422,9 @@ document.addEventListener('click', function (e) {
     if (dy > Math.min(140, s.offsetHeight * 0.3) || (fast && dy > 40)) {
       s.style.transform = 'translateY(100%)'; if (back) { back.style.transition = 'background .2s'; back.style.background = 'rgba(17,17,19,0)'; }
       setTimeout(function () {
-        if (back && back.id === 'amount') { A.closeAmount(); return; }
-        if (back && back.id === 'scanner') { A.closeScanner(); return; }
+        if (back && back.id === 'dsheet') { UI.sheet = null; drawSheet(); return; }
+        if (back && back.id === 'amount') { UI.amount = null; renderSheet(); return; }
+        if (back && back.id === 'scanner') { closeScanner(); return; }
         UI.sheetClosed = true; go(sheetDest());
       }, 190);
     } else { s.style.transform = ''; if (back) back.style.background = ''; }
@@ -2111,9 +2509,12 @@ function parseClock(v) {
 /* ---------- boot ---------- */
 load();
 handleSync();
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+var placeY = restorePlace();
 route = parseHash();
 render();
-document.addEventListener('visibilitychange', function () { if (!document.hidden) { load(); if (!document.activeElement || document.activeElement === document.body) rerender(); } });
+if (placeY) { window.scrollTo(0, placeY); requestAnimationFrame(function () { window.scrollTo(0, placeY); }); }
+document.addEventListener('visibilitychange', function () { if (document.hidden) keepPlace(); else { load(); if (!document.activeElement || document.activeElement === document.body) rerender(); } });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
 window.__habits = { get state() { return S; } };
 })();
